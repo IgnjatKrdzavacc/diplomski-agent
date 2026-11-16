@@ -1,0 +1,23 @@
+\chapter{Eksperimenti}
+
+\todo{Poglavlje se popunjava isključivo stvarnim rezultatima merenja. Nijedna vrednost se ne unosi pre pokretanja eksperimenata (\texttt{run\_experiment.py}).}
+
+Svaka iteracija pokreće se nad istim skupom od 30 zadataka (poglavlje~3), sa istim modelom i temperaturom $0$. Za svaku se izveštavaju metrike definisane u odeljku~\ref{sec:evaluacija}, a zatim kratka diskusija zašto je promena pomogla ili nije.
+
+\section{Eksperimentalno okruženje}
+\todo{Model (identifikator i datum pokretanja), provajder, temperatura, $T_{\max}$, cena API poziva.}
+
+\section{Iteracija v1: osnovna linija (bez alata)}
+\todo{Rezultati: uspešnost po kategoriji, halucinacije. Očekivanje: zadaci iz korpusa se ne mogu rešiti bez pristupa korpusu.}
+
+\section{Iteracija v2: ReAct sa alatima}
+\todo{Rezultati: uspešnost, broj koraka, validnost poziva. Provera jednačine \eqref{eq:kvadratni} na izmerenim ulaznim tokenima.}
+
+\section{Iteracija v3: refleksija}
+\todo{Implementacija pa rezultati: uspešnost vs.\ trošak.}
+
+\section{Iteracija v4: orkestrator--radnik}
+\todo{Implementacija pa rezultati. Poređenje troška sa v3: hipoteza iz poglavlja~2 je oko $3{,}75\times$, a ne $15\times$.}
+
+\section{Pouzdanost metrika}
+\todo{Ručna provera podskupa od oko 20\% zadataka; slaganje automatske provere sa ručnom ocenom; primeri neslaganja.}

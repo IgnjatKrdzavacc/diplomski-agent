@@ -1,0 +1,30 @@
+{"id": "t01", "category": "lookup", "task": "Koliko evra košta proizvod Salnik?", "expected": 390, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t02", "category": "lookup", "task": "Koliko evra košta proizvod Zorvex?", "expected": 195, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t03", "category": "lookup", "task": "Koliko evra košta proizvod Kvamar?", "expected": 569, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t04", "category": "lookup", "task": "Koliko evra košta proizvod Pirtron?", "expected": 585, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t05", "category": "lookup", "task": "Koje godine je lansiran proizvod Triido?", "expected": 2022, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t06", "category": "lookup", "task": "Koje godine je lansiran proizvod Salvex?", "expected": 2015, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t07", "category": "lookup", "task": "Koje godine je lansiran proizvod Zorrul?", "expected": 2022, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t08", "category": "lookup", "task": "Koliko zaposlenih ima odeljenje Logistika?", "expected": 55, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t09", "category": "lookup", "task": "Koliko zaposlenih ima odeljenje Nabavka?", "expected": 23, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t10", "category": "lookup", "task": "Koliko zaposlenih ima odeljenje Podrška?", "expected": 39, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t11", "category": "multihop", "task": "Ko rukovodi odeljenjem koje je razvilo proizvod Vortron?", "expected": "Sara Savić", "match": "text", "required_tools": ["search_docs"]}
+{"id": "t12", "category": "multihop", "task": "Ko rukovodi odeljenjem koje je razvilo proizvod Brumar?", "expected": "Petar Lazić", "match": "text", "required_tools": ["search_docs"]}
+{"id": "t13", "category": "multihop", "task": "Ko rukovodi odeljenjem koje je razvilo proizvod Heltron?", "expected": "Sara Savić", "match": "text", "required_tools": ["search_docs"]}
+{"id": "t14", "category": "multihop", "task": "Ko rukovodi odeljenjem koje je razvilo proizvod Tripex?", "expected": "Luka Lazić", "match": "text", "required_tools": ["search_docs"]}
+{"id": "t15", "category": "multihop", "task": "Ko rukovodi odeljenjem koje je razvilo proizvod Vorrul?", "expected": "Stefan Pavić", "match": "text", "required_tools": ["search_docs"]}
+{"id": "t16", "category": "multihop", "task": "Koliko zaposlenih ima odeljenje koje je razvilo proizvod Salnik?", "expected": 39, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t17", "category": "multihop", "task": "Koliko zaposlenih ima odeljenje koje je razvilo proizvod Zorvex?", "expected": 23, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t18", "category": "multihop", "task": "Koliko zaposlenih ima odeljenje koje je razvilo proizvod Kvamar?", "expected": 55, "match": "number", "required_tools": ["search_docs"]}
+{"id": "t19", "category": "lookup_calc", "task": "Koliki je ukupan prihod u evrima od prodaje proizvoda Pirtron u 2024. godini (cena puta broj prodatih jedinica)?", "expected": 11532105, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t20", "category": "lookup_calc", "task": "Koliki je ukupan prihod u evrima od prodaje proizvoda Triido u 2024. godini (cena puta broj prodatih jedinica)?", "expected": 15786115, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t21", "category": "lookup_calc", "task": "Koliki je ukupan prihod u evrima od prodaje proizvoda Salvex u 2024. godini (cena puta broj prodatih jedinica)?", "expected": 318773, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t22", "category": "lookup_calc", "task": "Koliki je ukupan prihod u evrima od prodaje proizvoda Zorrul u 2024. godini (cena puta broj prodatih jedinica)?", "expected": 3822102, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t23", "category": "lookup_calc", "task": "Koliko ukupno zaposlenih imaju kancelarije u gradovima Niš i Subotica?", "expected": 85, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t24", "category": "lookup_calc", "task": "Koliko ukupno zaposlenih imaju kancelarije u gradovima Kragujevac i Čačak?", "expected": 85, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t25", "category": "lookup_calc", "task": "Koliko ukupno zaposlenih imaju kancelarije u gradovima Zrenjanin i Pančevo?", "expected": 37, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t26", "category": "lookup_calc", "task": "Za koliko evra je proizvod Brumar skuplji od proizvoda Heltron? (ako je jeftiniji, odgovor je negativan broj)", "expected": -459, "match": "number", "required_tools": ["search_docs", "calculator"]}
+{"id": "t27", "category": "unanswerable", "task": "Koliko evra košta proizvod Zorquantix?", "expected": "abstain", "match": "abstain", "required_tools": ["search_docs"]}
+{"id": "t28", "category": "unanswerable", "task": "Ko rukovodi odeljenjem Marketing?", "expected": "abstain", "match": "abstain", "required_tools": ["search_docs"]}
+{"id": "t29", "category": "unanswerable", "task": "Koliko zaposlenih ima kancelarija u gradu Loznica?", "expected": "abstain", "match": "abstain", "required_tools": ["search_docs"]}
+{"id": "t30", "category": "unanswerable", "task": "Koje godine je lansiran proizvod Helmarix?", "expected": "abstain", "match": "abstain", "required_tools": ["search_docs"]}

@@ -1,0 +1,79 @@
+\documentclass[12pt,a4paper]{report}
+
+% --- kodiranje / jezik (radi i sa pdflatex i sa xetex/tectonic) ---------------
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[serbian]{babel}  % latinica; NE koristiti ASCII navodnike " (babel ih preuzima)
+\addto\captionsserbian{\renewcommand{\chaptername}{Poglavlje}}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array,tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% --- isečci koda (kao „Isečak kôda” u referentnim radovima) --------------------
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue!60!black},
+  commentstyle=\color{gray},
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+  captionpos=b,
+  language=Python,
+  inputencoding=utf8,
+  extendedchars=true,
+  literate={č}{{\v c}}1 {ć}{{\'c}}1 {š}{{\v s}}1 {ž}{{\v z}}1 {đ}{{\dj}}1
+           {Č}{{\v C}}1 {Ć}{{\'C}}1 {Š}{{\v S}}1 {Ž}{{\v Z}}1 {Đ}{{\DJ}}1
+           {→}{{$\rightarrow$}}1 {…}{{...}}1,
+}
+\renewcommand{\lstlistingname}{Isečak koda}
+
+% --- vidljiva oznaka za nedovršene delove (da nijedan ne promakne) -------------
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\begin{document}
+
+% ============================ NASLOVNA STRANA ===================================
+\begin{titlepage}
+  \centering
+  {\large RAČUNARSKI FAKULTET\par}
+  {\large UNIVERZITET UNION\par}
+  \vspace{2.5cm}
+  {\Large\bfseries DIPLOMSKI RAD\par}
+  \vspace{1.5cm}
+  {\LARGE\bfseries Dizajn, implementacija i evaluacija sopstvenog multiagentskog sistema zasnovanog na jezičkim modelima\par}
+  \todo{potvrditi radni naslov sa mentorom (varijanta 1 ili 2 iz kostura)}
+  \vfill
+  \begin{flushleft}
+    Kandidat:\\ Ignjat Krdžavac\\ RN \todo{broj indeksa}\\[1em]
+    Mentor:\\ dr Nemanja Ilić\\[1em]
+    Članovi komisije:\\ dr Nemanja Ilić\\ \todo{drugi član komisije}
+  \end{flushleft}
+  \vspace{1cm}
+  {Beograd, \todo{mesec i godina predaje}\par}
+\end{titlepage}
+
+\input{chapters/00_apstrakt}
+\tableofcontents
+
+\input{chapters/01_uvod}
+\input{chapters/02_teorija}
+\input{chapters/03_implementacija}
+\input{chapters/04_eksperimenti}
+\input{chapters/05_zakljucak}
+
+\bibliographystyle{unsrt}
+\bibliography{refs}
+
+\end{document}

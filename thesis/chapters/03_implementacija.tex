@@ -1,0 +1,115 @@
+\chapter{Implementacija}
+
+Koncepti iz ovog poglavlja implementirani su u Python-u i dostupni u repozitorijumu \todo{URL repozitorijuma}. Kôd se prikazuje kroz kratke isečke, a ne kao cele datoteke. Implementacija ne koristi nijedan okvir za agente (LangGraph, CrewAI, AutoGen); od spoljašnjih biblioteka koristi samo \texttt{jsonschema} za validaciju argumenata alata i zvanične klijente provajdera jezičkih modela.
+
+\section{Arhitektura sistema}
+
+Sistem se sastoji od malog broja modula sa jasno definisanom odgovornošću (tabela~\ref{tab:moduli}). Zavisnosti idu u jednom smeru: agent zavisi od interfejsa modela i registra alata, a harness zavisi od agenta, nikad obrnuto.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabularx}{\textwidth}{@{}l X@{}}
+    \toprule
+    Modul & Odgovornost \\
+    \midrule
+    \texttt{llm.py} & interfejs \texttt{LLMClient}, klijenti provajdera i \texttt{MockLLM} za testove \\
+    \texttt{tools.py} & apstrakcija \texttt{Tool}, \texttt{ToolRegistry} i validacija poziva, alati \texttt{calculator} i \texttt{search\_docs} \\
+    \texttt{memory.py} & \texttt{Step} (jedan ciklus Thought--Action--Observation) i \texttt{Memory} \\
+    \texttt{agent.py} & ReAct petlja, parsiranje odgovora modela \\
+    \texttt{harness.py} & učitavanje zadataka, automatska provera, metrike i beleženje \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Moduli sistema.}
+  \label{tab:moduli}
+\end{table}
+
+\todo{Dodati dijagram arhitekture (slika) kada se završi v4: agent, orkestrator, radnici, registar, harness.}
+
+\paragraph{Izolacija od provajdera.} Ceo ostatak sistema zavisi samo od jednog metoda, \texttt{complete(system, messages)}, koji vraća tekst i potrošnju tokena. Time se dobija da (a) eksperiment ne zavisi od jednog provajdera i (b) agentska petlja može da se testira deterministički pomoću \texttt{MockLLM}, koji vraća unapred zadate odgovore, bez ijednog API poziva. Testovi (\texttt{tests/}) proveravaju petlju, parsiranje, validaciju i harness na ovaj način.
+
+\section{Agentska petlja (ReAct)}
+
+Model u svakom koraku vraća tačno jedan JSON objekat: ili poziv alata sa obrazloženjem, ili konačni odgovor (isečak koda~\ref{lst:format}).
+
+\begin{lstlisting}[caption={Format odgovora modela.},label={lst:format}]
+{"thought": "...", "action": {"name": "<alat>", "args": {...}}}
+{"thought": "...", "final_answer": "..."}
+\end{lstlisting}
+
+\paragraph{Odluka: JSON u tekstu umesto API-ja za pozivanje alata.} Provajderi nude ugrađene mehanizme za pozivanje alata, ali oni se razlikuju među provajderima. Strukturisani izlaz u običnom tekstu radi sa bilo kojim modelom, a svaka greška formata postaje merljiv događaj u trajektoriji. Cena je da parser mora da bude otporan na formatiranje koje model dodaje (npr.\ ograde za kôd), što rešava funkcija koja iz teksta vadi prvi balansirani JSON objekat.
+
+Glavna petlja (isečak koda~\ref{lst:petlja}) direktno odgovara definiciji iz odeljka~\ref{sec:petlja}: u svakom koraku se istorija serijalizuje u poruke, model predlaže akciju, a okruženje (registar alata) vraća opservaciju.
+
+\begin{lstlisting}[caption={Glavna petlja agenta (skraćeno).},label={lst:petlja}]
+for _ in range(self.max_steps):
+    resp = self.llm.complete(system, self.build_messages(task, history))
+    usage += resp.usage
+    history.append(Message("assistant", resp.text))
+    parsed = parse_response(resp.text)
+
+    if parsed.final_answer is not None:      # akcija FINAL(y)
+        return RunResult(parsed.final_answer, True, ...)
+    if parsed.error:                         # neispravan format
+        obs = f"Greška formata: {parsed.error}. Vrati ispravan JSON."
+    else:                                    # poziv alata
+        obs, ok = self.tools.execute(name, args)
+    history.append(Message("user", f"Observation: {obs}"))
+return RunResult(None, False, ..., "max_steps")
+\end{lstlisting}
+
+Greške se ne prekidaju izuzetkom nego se vraćaju agentu kao opservacija: neispravan JSON, nepoznat alat ili argumenti koji ne zadovoljavaju šemu daju poruku o grešci, pa agent može da ispravi poziv u narednom koraku. Zadatak ne uspeva samo ako se iscrpi ograničenje $T_{\max}$ (u eksperimentima $T_{\max}=8$).
+
+\section{Registar alata i validacija poziva}
+
+Alat je apstraktna klasa sa imenom, opisom, JSON šemom argumenata i metodom \texttt{run}. Registar pre izvršavanja proverava postojanje alata i usklađenost argumenata sa šemom (isečak koda~\ref{lst:registar}), što implementira definiciju ``ispravnog poziva'' iz odeljka~\ref{sec:petlja}.
+
+\begin{lstlisting}[caption={Validacija i izvršavanje poziva alata (skraćeno).},label={lst:registar}]
+def execute(self, name, args):
+    err = self.validate(name, args)    # postoji alat? vazi JSON sema?
+    if err:
+        return err, False              # greska se vraca agentu kao opservacija
+    try:
+        return self._tools[name].run(args), True
+    except ToolError as e:
+        return f"Greška alata: {e}", False
+\end{lstlisting}
+
+Implementirana su dva alata:
+\begin{itemize}
+  \item \texttt{calculator} izračunava aritmetičke izraze pomoću sopstvenog evaluatora nad apstraktnim sintaksnim stablom, koji dozvoljava samo aritmetičke operatore i nekoliko funkcija. Funkcija \texttt{eval} se namerno ne koristi, jer bi izvršavala proizvoljan kôd koji generiše model.
+  \item \texttt{search\_docs} pretražuje lokalni korpus: dokumenti se dele na pasuse, a pasusi rangiraju prema težinskoj sumi reči upita (TF-IDF). Vraća do $k$ najboljih pasusa sa nazivom fajla.
+\end{itemize}
+
+\section{Orkestrator i koordinacija više agenata}
+
+\todo{Poglavlje se piše nakon implementacije v4 (koraci 7--8 plana izrade). Planirani sadržaj: \texttt{decompose}, \texttt{spawn\_worker}, \texttt{collect\_results}, \texttt{synthesize}; format pod-zadatka saopštenog radniku (cilj, format izlaza, alati, granice, prema \cite{anthropic2025multiagent}); razmena poruka umesto deljenog stanja; životni ciklus radnika.}
+
+\section{Skup zadataka i domen evaluacije}
+
+\paragraph{Domen.} Agent odgovara na pitanja nad lokalnim korpusom dokumenata, uz alate za pretragu i računanje. Ovaj domen je izabran jer ima jednoznačne očekivane odgovore (nije potrebna subjektivna ocena), jeftin je za pokretanje i prirodno zahteva i alate i višekoračno rezonovanje.
+
+\paragraph{Sintetički korpus.} Korpus opisuje izmišljenu kompaniju (proizvode, odeljenja, kancelarije) i generiše se determinističkim skriptom (fiksiran \emph{seed}). Razlozi su dva: (a) odgovori ne postoje u podacima za pretreniranje modela, pa iteracija v1 (bez alata) ne može da odgovori iz sećanja, i (b) očekivani odgovori su tačni po konstrukciji, bez greške u anotaciji. Cena je manja realističnost u odnosu na stvarne dokumente, što je navedeno kao ograničenje u poglavlju~5.
+
+\paragraph{Zadaci.} Skup ima 30 zadataka u četiri kategorije (tabela~\ref{tab:zadaci}). Svaki zadatak ima identifikator, tekst, očekivani rezultat, tip provere i listu potrebnih alata (JSON Lines format).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{@{}lrl@{}}
+    \toprule
+    Kategorija & Broj & Primer \\
+    \midrule
+    pronalaženje & 10 & cena proizvoda, godina lansiranja \\
+    višekoračno povezivanje & 8 & rukovodilac odeljenja koje je razvilo proizvod \\
+    pronalaženje i računanje & 8 & prihod = cena $\times$ prodate jedinice \\
+    bez odgovora u korpusu & 4 & pitanje o nepostojećem proizvodu \\
+    \bottomrule
+  \end{tabular}
+  \caption{Struktura skupa zadataka.}
+  \label{tab:zadaci}
+\end{table}
+
+\paragraph{Provera odgovora.} Numerički odgovori se proveravaju poređenjem broja, tekstualni podudaranjem imena, a pitanja bez odgovora prepoznavanjem izražavanja neznanja u odgovoru (npr.\ ``nema podataka''). Ova pravila su namerno jednostavna i imaju poznata ograničenja: numerička provera prihvata odgovor koji slučajno sadrži traženi broj među više navedenih, a provera neznanja se oslanja na listu fraza. Njihova pouzdanost se proverava ručno na podskupu zadataka (poglavlje~4).
+
+\paragraph{Beleženje.} Harness upisuje trajektoriju po koraku (vreme, misao, akcija, opservacija) i rezultat po zadatku (iteracija, uspeh, broj koraka, broj poziva alata, tokeni, vreme izvršavanja). Svaki zadatak dobija novu instancu agenta, tako da stanje ne curi između zadataka.
