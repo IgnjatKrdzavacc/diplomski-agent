@@ -1,0 +1,36 @@
+\chapter{Metodologija}
+\label{ch:metodologija}
+
+Ovo poglavlje skuplja ono što je u merenju fiksirano pre čitanja odgovora: skupove zadataka, proveru, oznake grešaka i način na koji se ponavljanja tumače. Implementacija petlje je u poglavlju~3. Brojevi su u poglavlju~\ref{ch:eksperimenti}.
+
+\section{Skupovi zadataka}
+
+Dva skupa ostaju jedan pored drugog, jer odgovaraju na dva pitanja. Izmišljena kompanija ima 36 zadataka. Odgovora nema u javnom tekstu, pa model bez alata ne može da pogodi iz sećanja. Javni snimak ima 28 zadataka nad pasusima od 22.~11.~2026. Tu model ponekad već zna činjenicu, pa uspeh osnovne linije nije nula.
+
+Oba skupa imaju iste vrste pitanja. Pronalaženje traži jedan broj ili ime iz jednog pasusa. Višekoračno povezivanje traži podatak koji se dobija spajanjem dva pasusa. Pronalaženje i računanje traži zbir ili proizvod koji u korpusu nije upisan. Pitanje bez odgovora traži podatak koga u snimku nema, i tačan ishod je uzdržavanje. Šest pitanja u svakom skupu, kategorija dva nezavisna podatka, traži dva broja ili imena koja ne zavise jedno od drugog. Ta pitanja daju orkestratoru slučaj u kome razlaganje ima smisla. Zavisni računi ostaju, jer na njima se vidi cena cepanja konteksta.
+
+\section{Provera odgovora}
+
+Pravila su ista kao u poglavlju~3 i posle ovog proširenja nisu menjana da bi se score podigao. Broj prolazi ako se, posle skidanja razmaka i tačke kao separatora hiljada, u odgovoru nađe očekivana vrednost. Ime prolazi ako se očekivani niz slova nađe u odgovoru, bez obzira na velika i mala slova. Uzdržavanje prolazi ako odgovor sadrži jednu od unapred zadatih fraza neznanja. Pitanje sa dva podatka prolazi samo ako su oba prisutna. Pravilo je zapisano pre pokretanja i nije dirano posle čitanja odgovora.
+
+\section{Greška pretrage i greška agenta}
+
+Svaki zadatak čiji odgovor jeste u korpusu nosi jedan ili više kratkih isečaka pasusa. Isečak je prepisan iz datoteke, ne iz odgovora modela. Posle pokretanja beleži se da li se svaki isečak pojavio u nekoj opservaciji alata \texttt{search\_docs}. Ako nije, promašaj se zove pretraga: agent nije dobio pasus, pa se ne može reći da je pogrešno rasuđivao o njemu. Pitanja bez odgovora nemaju isečak, jer traženi podatak u korpusu ne postoji.
+
+Ako isečak jeste vraćen, a odgovor ipak nije prihvaćen, oznaka ide ovim redom, i staje na prvoj koja važi:
+
+\begin{enumerate}
+  \item odustajanje, ako agent kaže da podatka nema ili ne vrati odgovor;
+  \item računanje, ako je kalkulator bio potreban, nije pozvan, a očekivani broj nije u odgovoru;
+  \item format, ako je očekivana vrednost u odgovoru, a provera ga ipak odbije;
+  \item halucinacija, ako je pitanje bilo bez odgovora, a agent ipak navede konkretan podatak;
+  \item rezonovanje, za preostale promašaje.
+\end{enumerate}
+
+Oznaka je pravilo nad trajektorijom. Nije ručna ocena posle čitanja.
+
+\section{Ponavljanja}
+
+Svaka iteracija, od v1 do v4b, pokrenuta je pet puta na oba skupa. Model je \texttt{gpt-4o-mini}. Temperatura je $0$. Gornja granica je 1024 izlazna tokena po pozivu. Temperatura ostaje nula da bi nova pokretanja bila isti protokol kao raniji nacrt, a ne drugi eksperiment. Pet ponavljanja tada meri ono malo slučajnosti što u servisu ostane i kad je temperatura nula. Ne meri raznovrsnost uzorkovanja. Ako se uspešnost u svih pet pokretanja poklopi, to se kaže eksplicitno. Ta pokretanja se ne sabiraju u jedan uzorak od pet puta više zadataka, jer bi interval tada izgledao uži nego što podaci dozvoljavaju.
+
+Za svaku iteraciju izveštava se srednja uspešnost i raspon od minimuma do maksimuma kroz pet pokretanja. Wilsonov interval od 95\% računa se za jedno pokretanje, na 28 ili 36 zadataka, ne za zbir pet pokretanja. Raniji nacrt je isti interval računao na 22 zadatka. Ovde je skup veći i pored jedne tačke stoji raspon.

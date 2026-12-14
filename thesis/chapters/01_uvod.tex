@@ -2,7 +2,7 @@
 
 Veliki jezički modeli (engl.\ \emph{Large Language Models}, LLM) u poslednjih nekoliko godina prerasli su ulogu sistema koji samo dovršavaju tekst. Kada se modelu omogući da poziva spoljašnje alate, da posmatra njihove rezultate i da na osnovu toga bira sledeći korak, dobija se sistem koji se u literaturi naziva \emph{agent} \cite{yao2023react,anthropic2024building}. Sledeći korak u ovoj evoluciji su \emph{multiagentski} sistemi, u kojima jedan agent planira i deli posao, a više drugih ga izvršava. Industrijski primer je istraživački sistem kompanije Anthropic, zasnovan na šablonu orkestrator--radnik \cite{anthropic2025multiagent}. Povezivanje modela sa alatima i izvorima podataka standardizuje se otvorenim protokolima, poput Model Context Protocol-a \cite{anthropic2024mcp}.
 
-\todo{Dodati statistiku o rastu agentskih sistema u industriji 2025--2026 (Gartner, Databricks) iz ranije poslatog dokumenta \texttt{agentski-sistemi-research.md}. Brojke se ne unose dok se ne provere prema izvornom izveštaju.}
+Potreba za ovakvim merenjem dolazi otuda što se agentski sistemi uvode u proizvode brže nego što postoji dogovor kako da se dve varijante uporede na istom zadatku. Ovaj rad zato menja jednu komponentu po iteraciji i meri i tačnost i cenu, na pitanjima čiji je odgovor unapred poznat.
 
 \section{Definicija problema}
 
@@ -13,12 +13,13 @@ Evaluacija agenta je teža od evaluacije jednog odgovora jezičkog modela iz tri
 Rad ima tri doprinosa:
 \begin{enumerate}
   \item \textbf{Sopstvena implementacija} agentske petlje (ReAct), registra alata sa validacijom poziva i orkestratora sa radnicima, napisana ``od nule'', bez oslanjanja na okvire kao što su LangGraph ili CrewAI. Cilj je da svaka komponenta bude vidljiva i merljiva.
-  \item \textbf{Iterativni eksperimentalni plan} v1$\to$v4 (direktan odgovor, ReAct sa alatima, dodavanje refleksije, orkestrator--radnik). Svaka iteracija dodaje jednu promenu, pa se efekat te promene može izolovati.
+  \item \textbf{Iterativni eksperimentalni plan} v1$\to$v4b (direktan odgovor, ReAct sa alatima, refleksija, orkestrator, pa orkestrator čija sinteza sme da računa). Svaka iteracija dodaje jednu promenu, pa se efekat te promene može izolovati.
   \item \textbf{Kritička diskusija metrika}: gde automatske metrike uspešnosti ne prate stvarni kvalitet rešenja, na osnovu ručne provere podskupa zadataka.
 \end{enumerate}
 
-Izvorni kôd implementacije i skup zadataka dostupni su u javnom repozitorijumu: \todo{URL repozitorijuma}.
+Izvorni kôd i skup zadataka javno su dostupni na\\
+\url{https://github.com/IgnjatKrdzavacc/diplomski-agent}.
 
 \section{Struktura rada}
 
-Poglavlje~2 formalizuje agentsku petlju, pozivanje alata i multiagentsku koordinaciju i daje teorijski pregled evaluacije agenata. Poglavlje~3 opisuje implementaciju: arhitekturu, agentsku petlju, registar alata, orkestratora i skup zadataka. Poglavlje~4 izlaže eksperimente po iteracijama v1--v4 sa izmerenim metrikama. Poglavlje~5 sumira rezultate, diskutuje ograničenja metrika i rada i predlaže pravce daljeg rada.
+Poglavlje~2 postavlja klasične agente, obuku modela, razlaganje zadatka i pretragu, pa formalizuje petlju koja je ovde napravljena. Poglavlje~3 opisuje implementaciju. Poglavlje~4 fiksira skupove, proveru i pet ponavljanja. Poglavlje~5 izlaže izmerene rezultate. Poglavlje~6 vraća te rezultate na teoriju. Poglavlje~7 sažima šta od toga sledi.

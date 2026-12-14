@@ -1,0 +1,20 @@
+{
+  "iteration": "v4b",
+  "n_repeats": 5,
+  "temperature": 0.0,
+  "model": "gpt-4o-mini",
+  "mean_task_completion_rate": 0.6642857142857144,
+  "min_task_completion_rate": 0.6428571428571429,
+  "max_task_completion_rate": 0.6785714285714286,
+  "rates": [
+    0.6428571428571429,
+    0.6428571428571429,
+    0.6785714285714286,
+    0.6785714285714286,
+    0.6785714285714286
+  ],
+  "mean_total_tokens": 59813.6,
+  "min_total_tokens": 57878,
+  "max_total_tokens": 63410,
+  "stable": false
+}

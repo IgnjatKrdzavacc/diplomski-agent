@@ -97,13 +97,25 @@ class OpenAIClient:
         self.model, self.max_tokens, self.temperature = model, max_tokens, temperature
 
     def complete(self, system: str, messages: Sequence[Message]) -> LLMResponse:
-        resp = self._client.chat.completions.create(
-            model=self.model,
-            temperature=self.temperature,
-            max_completion_tokens=self.max_tokens,
-            messages=[{"role": "system", "content": system}]
-            + [{"role": m.role, "content": m.content} for m in messages],
-        )
+        import time
+
+        delay = 2.0
+        for attempt in range(5):
+            try:
+                resp = self._client.chat.completions.create(
+                    model=self.model,
+                    temperature=self.temperature,
+                    max_completion_tokens=self.max_tokens,
+                    messages=[{"role": "system", "content": system}]
+                    + [{"role": m.role, "content": m.content} for m in messages],
+                )
+                break
+            except Exception as exc:
+                # Privremene greške (ograničenje brzine, prekid) ne smeju da obore ceo eksperiment.
+                if attempt == 4 or getattr(exc, "status_code", None) not in {408, 409, 429, 500, 502, 503}:
+                    raise
+                time.sleep(delay)
+                delay *= 2
         u = resp.usage
         return LLMResponse(
             resp.choices[0].message.content or "",

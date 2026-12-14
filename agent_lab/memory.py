@@ -16,6 +16,8 @@ class Step:
     observation: str | None
     tool_ok: bool | None = None  # da li je poziv prošao validaciju i izvršavanje
     parse_error: bool = False
+    input_tokens: int = 0
+    output_tokens: int = 0
     ts: float = field(default_factory=time.time)
 
 

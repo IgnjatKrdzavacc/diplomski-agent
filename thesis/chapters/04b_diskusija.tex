@@ -1,0 +1,16 @@
+\chapter{Diskusija}
+\label{ch:diskusija}
+
+Merenje iz poglavlja~\ref{ch:eksperimenti} treba čitati uz ograničenja iz poglavlja~2, ne kao ocenu multiagentskih sistema uopšte.
+
+Russell i Norvig razdvajaju funkciju agenta od programa koji je izvršava, a racionalnost vezuju za meru uspeha, ne za jedan tačan tekst \cite{russell2020aima}. Ovde je mera uspeha naknadna provera konačnog odgovora. Agent koji nađe oba sabirka, a ne vrati zbir, pada. Agent koji zbir pogodi iz sećanja, bez pasusa, prolazi. To je svojstvo metrike. Zato se pored nje vodi i to da li je pasus uopšte stigao.
+
+Wooldridgeov multiagentski sistem pretpostavlja autonomne agente koji međusobno deluju \cite{wooldridge2009mas}. Radnici u v4 i v4b nemaju sopstveni cilj i ne vide jedan drugog. Pad na zbiru nije dokaz da je koordinacija autonomnih agenata loša. Dokaz je uži: kad se zavisan račun isece na poruke, a sinteza sme da vidi samo ono što je u tim porukama, sabirak koji niko nije vratio ne može se pojaviti ni iz kalkulatora.
+
+Least-to-most rešava potpitanja redom i prenosi raniji odgovor u sledeći korak \cite{zhou2023leasttomost}. Ovaj orkestrator traži nezavisne pod-zadatke i ne prenosi ništa dok svi radnici ne stanu. Na izmišljenoj kompaniji ta nezavisna pitanja v4 rešava u svih pet pokretanja. Zavisne zbirove ne rešava ni v4b. Kalkulator na kraju nije drugi korak least-to-most obrasca, jer mu nedostaje podatak koji bi raniji korak morao da ostavi u kontekstu.
+
+Pretraga je leksička i kratka, u duhu ponderisanja retkih reči \cite{sparckjones1972specificity}, bez zasićenja i dužine dokumenta iz BM25 \cite{robertson2009bm25} i bez obučenog pretraživača iz RAG-a \cite{lewis2020rag}. Na javnom skupu v4 ima označeni pasus u opservaciji ređe nego v2 (0,642 prema 0,800). Deo promašaja orkestratora zato nije koordinacija, nego to što uži upit ne vrati pasus. Oznaka greške to odvaja od odustajanja, koje dolazi tek kad pasus jeste viđen.
+
+Hipoteza o $3{,}75$ puta više tokena nije potvrđena ni posle pet pokretanja. Radnik je i dalje ReAct agent bez refleksije, a zadaci stanu u nekoliko pasusa. v4 košta oko koliko i v2. v4b košta više, jer je sinteza dobila svoju petlju, a uspešnost joj ne raste. Skuplja varijanta ovde nije tačnija.
+
+Temperatura $0$ nije dala pet identičnih pokretanja. Raspon je manji od Wilsonovog intervala jednog pokretanja. Zaključak koji preživi oba iskaza jeste poredak koji se u rasponu ne preokreće: alati pomažu, refleksija pomaže malo ili na izmišljenoj kompaniji jasno, orkestrator na ovim zadacima ne pomaže, a kalkulator samo u sintezi ne popravlja zbir. Zaključak koji ne preživi jeste tačna treća decimala jednog pokretanja.

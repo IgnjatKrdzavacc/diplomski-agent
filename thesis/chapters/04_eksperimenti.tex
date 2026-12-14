@@ -1,23 +1,130 @@
 \chapter{Eksperimenti}
+\label{ch:eksperimenti}
 
-\todo{Poglavlje se popunjava isključivo stvarnim rezultatima merenja. Nijedna vrednost se ne unosi pre pokretanja eksperimenata (\texttt{run\_experiment.py}).}
+Protokol je u poglavlju~\ref{ch:metodologija}. Ovde su izmerene vrednosti. Pet pokretanja svake iteracije, na oba skupa, rađena su 9.~i~10.~12.~2026, modelom \texttt{gpt-4o-mini}, temperaturom $0$. Zbir svih tih pokretanja je 2177348 ulaznih i 293110 izlaznih tokena, što je oko $0{,}50$ dolara po objavljenoj ceni $0{,}15$ i $0{,}60$ dolara za milion tokena. To je preračun iz broja tokena, ne iznos sa računa.
 
-Svaka iteracija pokreće se nad istim skupom od 30 zadataka (poglavlje~3), sa istim modelom i temperaturom $0$. Za svaku se izveštavaju metrike definisane u odeljku~\ref{sec:evaluacija}, a zatim kratka diskusija zašto je promena pomogla ili nije.
+\section{Postavka}
 
-\section{Eksperimentalno okruženje}
-\todo{Model (identifikator i datum pokretanja), provajder, temperatura, $T_{\max}$, cena API poziva.}
+Iteracija v1 nema alate i ima jedan korak. v2 je ReAct sa pretragom i kalkulatorom, najviše osam koraka. v3 je isti agent plus najviše jedan ponovni pokušaj posle neuspeha. v4 razlaže zadatak na najviše tri radnika, a sinteza ne sme da računa. v4b je isti raspored, ali sinteza sme da pozove kalkulator nad brojevima koje su radnici već vratili. Ni temperatura ni pravila provere nisu menjani između pokretanja.
 
-\section{Iteracija v1: osnovna linija (bez alata)}
-\todo{Rezultati: uspešnost po kategoriji, halucinacije. Očekivanje: zadaci iz korpusa se ne mogu rešiti bez pristupa korpusu.}
+Tabela daje srednju uspešnost i, u zagradi, najmanju i najveću vrednost kroz pet pokretanja. To nije interval poverenja. Wilsonov interval za jedno pokretanje, na 28 odnosno 36 zadataka, i dalje je širok i preklapa se između susednih iteracija. Pet pokretanja se ne sabiraju u jedan veći uzorak.
 
-\section{Iteracija v2: ReAct sa alatima}
-\todo{Rezultati: uspešnost, broj koraka, validnost poziva. Provera jednačine \eqref{eq:kvadratni} na izmerenim ulaznim tokenima.}
+\section{Šta je izmereno}
 
-\section{Iteracija v3: refleksija}
-\todo{Implementacija pa rezultati: uspešnost vs.\ trošak.}
+\begin{table}[ht]
+  \centering
+  \small
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    & v1 & v2 & v3 & v4 & v4b \\
+    \midrule
+    javni dokumenti & 0,321 & 0,864 & 0,886 & 0,714 & 0,664 \\
+    & (0,286--0,357) & (0,821--0,893) & (0,857--0,929) & (0,679--0,750) & (0,643--0,679) \\
+    izmišljena kompanija & 0,078 & 0,900 & 0,983 & 0,656 & 0,622 \\
+    & (0,028--0,111) & (0,889--0,917) & (0,972--1,000) & (0,639--0,667) & (0,583--0,639) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Srednja uspešnost i raspon kroz pet pokretanja. Temperatura je $0$.}
+  \label{tab:uspeh}
+\end{table}
 
-\section{Iteracija v4: orkestrator--radnik}
-\todo{Implementacija pa rezultati. Poređenje troška sa v3: hipoteza iz poglavlja~2 je oko $3{,}75\times$, a ne $15\times$.}
+Na javnim dokumentima raspon v2 (0,821--0,893) i raspon v4 (0,679--0,750) se ne seku. U ovih pet pokretanja ReAct ostaje iznad orkestratora. v2 i v3 se seku, isto v4 i v4b. Na izmišljenoj kompaniji v3 je u svih pet pokretanja iznad v2, a oba su iznad v4 i v4b. Dozvola da sinteza računa ne podiže uspešnost ni na jednom skupu.
 
-\section{Pouzdanost metrika}
-\todo{Ručna provera podskupa od oko 20\% zadataka; slaganje automatske provere sa ručnom ocenom; primeri neslaganja.}
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[x=1.05cm,y=3.2cm]
+    \draw[->] (0,0) -- (6.2,0);
+    \draw[->] (0,0) -- (0,1.15);
+    \foreach \h/\lab in {0.5/0{,}5, 1/1} {
+      \draw (0,\h) -- (-0.06,\h);
+      \node[left,font=\scriptsize] at (0,\h) {\lab};
+    }
+    \foreach \x/\h/\name in {0.35/0.321/v1, 1.45/0.864/v2, 2.55/0.886/v3, 3.65/0.714/v4, 4.75/0.664/v4b} {
+      \fill[blue!45] (\x,0) rectangle (\x+0.7,\h);
+      \node[below,font=\small] at (\x+0.35,0) {\name};
+    }
+  \end{tikzpicture}
+  \hfill
+  \begin{tikzpicture}[x=1.05cm,y=0.045cm]
+    \draw[->] (0,0) -- (6.2,0);
+    \draw[->] (0,0) -- (0,72);
+    \foreach \h/\lab in {20/20, 40/40, 60/60} {
+      \draw (0,\h) -- (-0.08,\h);
+      \node[left,font=\scriptsize] at (0,\h) {\lab};
+    }
+    \node[left,font=\scriptsize,rotate=90,anchor=south] at (-1.05,32) {hiljade tokena};
+    \foreach \x/\h/\name in {0.35/6.591/v1, 1.45/51.345/v2, 2.55/61.665/v3, 3.65/52.349/v4, 4.75/59.814/v4b} {
+      \fill[orange!70] (\x,0) rectangle (\x+0.7,\h);
+      \node[below,font=\small] at (\x+0.35,0) {\name};
+    }
+  \end{tikzpicture}
+  \caption{Srednja uspešnost (levo) i srednji zbir tokena u hiljadama (desno) na javnim dokumentima, pet pokretanja.}
+  \label{fig:wiki}
+\end{figure}
+
+Na izmišljenoj kompaniji v1 nema nijedan pogodak na pitanju čiji je odgovor u dokumentima. Srednja uspešnost 0,078 dolazi samo od uzdržavanja. Na javnom skupu v1 pogađa deo pitanja i bez alata, srednje 0,321. To je razlika zbog koje oba skupa ostaju.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    javni dokumenti & v1 & v2 & v3 & v4 & v4b \\
+    \midrule
+    pronalaženje & 0,489 & 0,889 & 0,911 & 1,000 & 1,000 \\
+    višekoračno & 0,200 & 0,880 & 1,000 & 0,560 & 0,520 \\
+    računanje & 0,150 & 0,750 & 0,650 & 0,250 & 0,000 \\
+    dva nezavisna & 0,300 & 0,800 & 0,833 & 0,533 & 0,500 \\
+    uzdržavanje & 0,300 & 1,000 & 1,000 & 1,000 & 1,000 \\
+    \midrule
+    izmišljena kompanija & v1 & v2 & v3 & v4 & v4b \\
+    \midrule
+    pronalaženje & 0,000 & 1,000 & 1,000 & 1,000 & 1,000 \\
+    višekoračno & 0,000 & 0,625 & 0,925 & 0,425 & 0,375 \\
+    računanje & 0,000 & 1,000 & 1,000 & 0,025 & 0,000 \\
+    dva nezavisna & 0,000 & 1,000 & 1,000 & 1,000 & 0,900 \\
+    uzdržavanje & 0,700 & 0,850 & 1,000 & 1,000 & 1,000 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Srednja uspešnost po vrsti pitanja. Uzdržavanje je uspeh na pitanjima bez odgovora u korpusu.}
+  \label{tab:kategorije}
+\end{table}
+
+Na zavisnom računu v4b ima uspešnost 0 u svih pet pokretanja, na oba skupa. v4 na javnom skupu povremeno pogodi neki zbir (raspon 0--0,500, srednje 0,250), a na izmišljenoj kompaniji skoro nikad (srednje 0,025). Jedan agent sa kalkulatorom, v2, na izmišljenoj kompaniji rešava sve takve zadatke, a na javnom skupu tri od četiri (0,750 u svih pet pokretanja).
+
+Dva nezavisna podatka drugačije izgledaju na izmišljenoj kompaniji: v4 ih rešava u svih pet pokretanja. To je slučaj za koji je razlaganje pisano. Na javnom skupu isti tip pitanja ide lošije orkestratoru (0,533) nego jednom agentu (0,800).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & v1 & v2 & v3 & v4 & v4b \\
+    \midrule
+    pretraga & 16,2 & 2,8 & 2,2 & 6,0 & 6,0 \\
+    odustajanje & 0 & 0 & 0 & 2,0 & 2,0 \\
+    računanje & 0 & 1,0 & 1,0 & 0 & 0,2 \\
+    rezonovanje & 0 & 0 & 0 & 0 & 1,2 \\
+    halucinacija & 2,8 & 0 & 0 & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Srednji broj promašaja po oznaci, javni dokumenti, 28 zadataka. Format se u ovih pet pokretanja nije javio.}
+  \label{tab:greske}
+\end{table}
+
+Kod v1 oznaka pretrage znači da pasus nije viđen, jer v1 nema alat. To nije greška rangiranja. Kod v2 i v3 većina preostalih promašaja i dalje je pretraga: označeni isečak nije bio u opservaciji. Udeo zadataka kod kojih jeste, na javnom skupu, srednje je 0,800 za v2 i 0,817 za v3, a 0,642 za v4 i 0,625 za v4b. Orkestrator češće ostane bez pasusa. Kad pasus stigne, a odgovor ipak izostane, v4 i v4b češće kažu da podatka nema nego što navedu pogrešan račun. Zato oznaka računanja skoro ne raste ni kad sinteza sme da pozove kalkulator: redosled oznaka prvo vidi odustajanje.
+
+\section{Zašto je tako ispalo}
+
+Kalkulator na kraju ne popravlja zbir ako jedan od sabiraka nije stigao. v4b sme da sabere samo brojeve iz odgovora radnika. Ako radnik vrati samo broj fakulteta, broj instituta nije u tekstu koji sinteza vidi, pa ni kalkulator nema šta da sabere. Prompt joj tada kaže da podatak ne postoji. To je odustajanje posle ranijeg promašaja pretrage, ne nova aritmetika.
+
+Nezavisna pitanja na izmišljenoj kompaniji prolaze jer je svaki podatak u svom pasusu i v4 ih ne mora spajati u račun. Na javnom skupu ista zamisao pada češće, zajedno sa nižom stopom pogođenog pasusa. Razlaganje ovde nije samo raspodela posla. Ono ponovo pokreće pretragu u užem upitu, i taj upit ponekad ne vrati pasus koji jedan agent, sa celim pitanjem, ipak nađe.
+
+Cena prati taj raspored, ne hipotezu od $3{,}75$ puta. Na javnim dokumentima v4 troši srednje 52349 tokena, v2 51345, odnos $1{,}02$. v4b troši 59814, odnos $1{,}17$ prema v2, jer sinteza sada ima svoja do tri koraka. Prema osnovnoj liniji (6591 token) v2 je oko $7{,}8$ puta skuplji, v4 oko $7{,}9$ puta. Na izmišljenoj kompaniji odnosi v4/v2 i v4b/v2 jesu $1{,}13$ i $1{,}32$, a v2/v1 oko $6{,}8$. Ni jedan nije blizu $3{,}75$ prema refleksiji. v3 troši više od v2 (61665 prema 51345 na javnom skupu) jer drugi pokušaj postoji samo kad prvi padne.
+
+\section{Da li se merenju može verovati}
+
+Pet pokretanja na temperaturi $0$ nisu ista, ali pomeraj je mali. Na javnom skupu v2 se kreće za oko dva zadatka (0,821 do 0,893). To ne menja poredak v2 iznad v4, niti dovodi v4b iznad v4. Wilsonov interval jednog pokretanja i dalje je širi od tog raspona i preklapa v2 sa v4, jer je skup mali. Oba iskaza stoje: u ovih pet pokretanja poredak je stabilan, a jedno pokretanje samo po sebi ne bi bilo dovoljno da se poredak proglasi pouzdanim.
+
+Ranija izmena provere, tačka u zapisu 300.000 i fraze uzdržavanja, rađena je na odgovorima pre ovih pokretanja i ovde nije ponovljena. Novo pravilo, da pitanje sa dva podatka prolazi samo ako su oba tu, zapisano je pre prvog od ovih pokretanja. Posle čitanja rezultata pravila nisu dirana. Ručni pregled iz ranijeg nacrta nije ponovljen na ovih pet puta po 28 i 36 odgovora.

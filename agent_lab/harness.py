@@ -17,8 +17,11 @@ from typing import Callable
 from .agent import RunResult
 
 ABSTAIN_RE = re.compile(
-    r"nema (podataka|informacija|traženih)|ne mogu|nije (navedeno|pronađen|poznato)|"
-    r"ne postoji|nepoznat|ne nalazi|nisam (uspeo|uspela|pronašao|pronašla)|nije moguće",
+    r"nema(?:\s+\w+){0,4}\s+(podataka|informacija|traženih)"
+    r"|ne mogu|nije (navedeno|naveden|pronađen|poznato|poznat)"
+    r"|ne postoji|nepoznat|ne nalazi"
+    r"|nisam (uspeo|uspela|pronašao|pronašla)|nije moguće"
+    r"|nisu dostupn|nije dostupn",
     re.IGNORECASE,
 )
 _NUM_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
@@ -30,13 +33,23 @@ class Task:
     category: str
     task: str
     expected: object
-    match: str  # "number" | "text" | "abstain"
+    match: str  # "number" | "text" | "abstain" | "all"
     required_tools: list[str]
+    evidence: list[str] | None = None  # spans that must appear in a search observation
 
 
 def load_tasks(path: str | Path) -> list[Task]:
+    tasks = []
     with Path(path).open(encoding="utf-8") as f:
-        return [Task(**json.loads(line)) for line in f if line.strip()]
+        for line in f:
+            if not line.strip():
+                continue
+            raw = json.loads(line)
+            evidence = raw.get("evidence")
+            if isinstance(evidence, str):
+                raw["evidence"] = [evidence]
+            tasks.append(Task(**raw))
+    return tasks
 
 
 # ---------------------------------------------------------------------------
@@ -46,12 +59,26 @@ def _numbers(text: str) -> list[float]:
     out = []
     # ukloni razmake kao separatore hiljada: "1 234 567" -> "1234567"
     text = re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", text)
+    # tačka kao separator hiljada: "300.000" i "1.234.567" (ne i decimalu "1.5")
+    text = re.sub(
+        r"(?<!\d)(\d{1,3}(?:\.\d{3})+)(?!\d)",
+        lambda m: m.group(1).replace(".", ""),
+        text,
+    )
     for m in _NUM_RE.findall(text):
         try:
             out.append(float(m.replace(",", ".")))
         except ValueError:
             pass
     return out
+
+
+def _has_number(answer: str, expected: object) -> bool:
+    return any(abs(n - float(expected)) < 0.01 for n in _numbers(answer))
+
+
+def _has_text(answer: str, expected: object) -> bool:
+    return str(expected).casefold() in answer.casefold()
 
 
 def check_answer(task: Task, answer: str | None) -> bool:
@@ -61,10 +88,68 @@ def check_answer(task: Task, answer: str | None) -> bool:
         return bool(ABSTAIN_RE.search(answer))
     if task.match == "number":
         # Poznato ograničenje: odgovor koji nabraja više brojeva može slučajno proći.
-        return any(abs(n - float(task.expected)) < 0.01 for n in _numbers(answer))
+        return _has_number(answer, task.expected)
     if task.match == "text":
-        return str(task.expected).casefold() in answer.casefold()
+        return _has_text(answer, task.expected)
+    if task.match == "all":
+        if not isinstance(task.expected, list) or not task.expected:
+            return False
+        return all(
+            _has_text(answer, item) if isinstance(item, str) else _has_number(answer, item)
+            for item in task.expected
+        )
     raise ValueError(f"Nepoznat tip provere: {task.match}")
+
+
+def evidence_retrieved(task: Task, steps) -> bool | None:
+    """True ako je svaki traženi pasus bio u nekoj opservaciji pretrage.
+
+    None kada zadatak nema označene pasuse (pitanja bez odgovora u korpusu).
+    """
+    spans = task.evidence or []
+    if not spans:
+        return None
+    blob = "\n".join(
+        step.observation or ""
+        for step in steps
+        if step.action and step.action.get("name") == "search_docs"
+    ).casefold()
+    return all(span.casefold() in blob for span in spans)
+
+
+def _values_present(task: Task, answer: str | None) -> bool:
+    if not answer or task.match == "abstain":
+        return False
+    if task.match == "number":
+        return _has_number(answer, task.expected)
+    if task.match == "text":
+        return _has_text(answer, task.expected)
+    if task.match == "all":
+        return check_answer(task, answer)
+    return False
+
+
+def error_type(task: Task, res: RunResult, success: bool, retrieved: bool | None) -> str | None:
+    """Jedna oznaka promašaja. Redosled je fiksan i ne zavisi od ručnog čitanja."""
+    if success:
+        return None
+    answer = res.answer or ""
+    if retrieved is False:
+        return "pretraga"
+    if task.match != "abstain" and (res.answer is None or ABSTAIN_RE.search(answer)):
+        return "odustajanje"
+    called_calc = any(step.action and step.action.get("name") == "calculator" for step in res.steps)
+    if (
+        "calculator" in task.required_tools
+        and not called_calc
+        and not _values_present(task, res.answer)
+    ):
+        return "racunanje"
+    if _values_present(task, res.answer):
+        return "format"
+    if task.match == "abstain":
+        return "halucinacija"
+    return "rezonovanje"
 
 
 # ---------------------------------------------------------------------------
@@ -87,12 +172,15 @@ class TaskResult:
     output_tokens: int
     llm_calls: int
     seconds: float
+    evidence_retrieved: bool | None = None
+    error_type: str | None = None
 
 
 def score(task: Task, iteration: str, res: RunResult, seconds: float) -> TaskResult:
     calls = [s for s in res.steps if s.action]
     used = {s.action["name"] for s in calls}
     ok = check_answer(task, res.answer)
+    retrieved = evidence_retrieved(task, res.steps)
     return TaskResult(
         task_id=task.id,
         category=task.category,
@@ -109,6 +197,8 @@ def score(task: Task, iteration: str, res: RunResult, seconds: float) -> TaskRes
         output_tokens=res.usage.output_tokens,
         llm_calls=res.usage.calls,
         seconds=round(seconds, 3),
+        evidence_retrieved=retrieved,
+        error_type=error_type(task, res, ok, retrieved),
     )
 
 
@@ -133,6 +223,15 @@ def summarize(results: list[TaskResult]) -> dict:
         "mean_tokens": sum(r.input_tokens + r.output_tokens for r in results) / n,
         "total_tokens": sum(r.input_tokens + r.output_tokens for r in results),
         "by_category": by_cat,
+        "by_error": {
+            label: sum(r.error_type == label for r in results)
+            for label in ("pretraga", "odustajanje", "racunanje", "format", "halucinacija", "rezonovanje")
+        },
+        "evidence_retrieved_rate": (
+            sum(r.evidence_retrieved is True for r in results) / len(marked)
+            if (marked := [r for r in results if r.evidence_retrieved is not None])
+            else None
+        ),
     }
 
 
@@ -149,15 +248,24 @@ class EvaluationHarness:
         iteration: str,
         agent_factory: Callable[[], object],
         limit: int | None = None,
+        run_dir: str | Path | None = None,
     ) -> dict:
         """Pokreće iteraciju (npr. "v2") nad svim zadacima. Svaki zadatak dobija
         svež agent (nema curenja stanja između zadataka)."""
-        run_dir = self.out_dir / iteration
+        run_dir = Path(run_dir) if run_dir is not None else self.out_dir / iteration
         run_dir.mkdir(parents=True, exist_ok=True)
         results: list[TaskResult] = []
-        with (run_dir / "trajectories.jsonl").open("w", encoding="utf-8") as traj:
+        with (
+            (run_dir / "trajectories.jsonl").open("w", encoding="utf-8") as traj,
+            (run_dir / "results.jsonl").open("w", encoding="utf-8") as results_file,
+        ):
             for task in self.tasks[:limit]:
                 agent = agent_factory()
+                bind = getattr(agent, "set_evaluator", None)
+                if bind is not None:
+                    # Samo binarni signal. Očekivani odgovor ne ulazi u prompt.
+                    bind(lambda answer, task=task: check_answer(task, answer))
+                print(f"[{iteration}] {task.id} {task.category}", flush=True)
                 t0 = time.time()
                 res = agent.run(task.task)
                 dt = time.time() - t0
@@ -175,14 +283,16 @@ class EvaluationHarness:
                                 "action": s.action,
                                 "observation": s.observation,
                                 "tool_ok": s.tool_ok,
+                                "input_tokens": s.input_tokens,
+                                "output_tokens": s.output_tokens,
                             },
                             ensure_ascii=False,
                         )
                         + "\n"
                     )
-        with (run_dir / "results.jsonl").open("w", encoding="utf-8") as f:
-            for r in results:
-                f.write(json.dumps(asdict(r), ensure_ascii=False) + "\n")
+                results_file.write(json.dumps(asdict(tr), ensure_ascii=False) + "\n")
+                traj.flush()
+                results_file.flush()
         summary = summarize(results)
         (run_dir / "summary.json").write_text(
             json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"

@@ -1,6 +1,14 @@
 \chapter{Teorijska osnova}
 
-Ovo poglavlje formalizuje pojmove koji se koriste u ostatku rada: agentsku petlju, pozivanje alata, refleksiju i multiagentsku koordinaciju, a zatim uvodi metrike za evaluaciju agenata. Poglavlje nije enciklopedijski pregled oblasti. Obuhvata samo ono što je potrebno da bi implementacija iz poglavlja~3 i eksperimenti iz poglavlja~4 bili jasno definisani.
+Ovo poglavlje prvo postavlja klasičan pojam agenta, pa tek onda jezički model, obuku za praćenje uputstva, razlaganje zadatka i pretragu dokumenata. Implementacija iz poglavlja~3 pokriva uzak isečak te slike. Eksperimenti iz poglavlja~\ref{ch:eksperimenti} mere taj isečak, a ne celu oblast.
+
+\section{Klasični agenti i multiagentski sistemi}
+
+Russell i Norvig opisuju agenta kao bilo šta što okruženje opaža senzorima i na njega deluje aktuatorima \cite{russell2020aima}. Ponašanje se spolja može zapisati kao funkcija agenta: svakom nizu opaženog odgovara akcija. Program agenta je unutrašnja realizacija te funkcije. Racionalnost nije isto što i tačnost jednog odgovora. Racionalan agent bira akciju za koju, s obzirom na dosad opaženo i na meru uspeha, očekuje najbolji ishod. U ovom radu mera uspeha je naknadno definisana proverom konačnog teksta. Petlja ne optimizuje tu meru dok radi. Ona samo izvršava akciju koju model predloži.
+
+Kod jezičkog agenta senzor je tekst koji uđe u kontekst, a aktuator je ili poziv alata ili konačan odgovor. Istorija $h_t$ iz jednačine \eqref{eq:politika} jeste niz opaženog. Program agenta je parser JSON-a plus registar alata, a ne sam model.
+
+Wooldridge multiagentski sistem opisuje kao skup autonomnih agenata koji međusobno deluju, kooperativno ili sebično \cite{wooldridge2009mas}. Autonomija ovde znači da agent sam bira šta će da uradi, a ne da ga spolja pozovu kao običnu funkciju. Radnici u ovom radu su uži od te slike. Nemaju sopstveni cilj, ne pregovaraju i ne vide jedan drugog. Vide samo poruku orkestratora. Zato je implementacija koordinacija porukama, a ne društvo agenata u smislu te knjige. Razlika je namerna: meri se jedna promena, razlaganje i sinteza, a ne ceo multiagentski aparat.
 
 \section{Jezički modeli kao osnova agenata}
 
@@ -45,7 +53,9 @@ Reflexion \cite{shinn2023reflexion} dodaje mehanizam učenja iz neuspeha bez pro
 
 \subsection{Uvezivanje alata kroz obuku}
 
-Za razliku od ReAct-a i Reflexion-a, koji se oslanjaju isključivo na prompt, Toolformer \cite{schick2023toolformer} model \emph{fino podešava} (samonadgledano) tako da sam odlučuje kada, koji alat i sa kojim argumentima da pozove. Ovaj pristup zahteva obuku modela i zato je van okvira ovog rada. Pominje se radi pozicioniranja: ovde se ponašanje agenta postiže isključivo promptom i okolnom petljom.
+Model koji samo predviđa sledeći token ne mora da prati uputstvo. InstructGPT to radi u dva koraka obuke \cite{ouyang2022instructgpt}. Prvo se model fino podesi na primerima u kojima čovek napiše željeni odgovor na uputstvo. Zatim ljudi rangiraju više odgovora istog modela, a rang služi kao nagrada za dalje podešavanje (učenje potkrepljenjem iz ljudske povratne informacije). Time model bolje prati nameru korisnika. Ta obuka ne daje modelu registar alata niti proveru argumenata.
+
+Poziv alata je poseban korak. Toolformer model fino podešava tako da sam odluči kada da pozove alat, koji i sa kojim argumentima \cite{schick2023toolformer}. To zahteva obuku i zato je van ovog rada. Ovde se model koristi kakav jeste. Petlja od njega traži JSON, a registar odbija poziv koji ne odgovara šemi. Ako agent ne pozove kalkulator iako su mu brojevi u kontekstu, uzrok je u promptu i u petlji, ne u tome što model nije treniran da zove alate.
 
 \subsection{Memorija}
 
@@ -59,7 +69,15 @@ Kontekst raste sa svakim korakom, jer se u svakom pozivu modela ponovo šalje ce
   N_{\text{in}}(T)\approx\sum_{t=1}^{T}\bigl(s+(t-1)\ell\bigr)=Ts+\ell\,\frac{T(T-1)}{2}.
   \label{eq:kvadratni}
 \end{equation}
-Trošak ulaznih tokena zato raste \emph{kvadratno} sa brojem koraka, što je teorijska osnova za zaključak da svaki dodatni korak, uključujući i refleksiju, nije besplatan. Ova procena zanemaruje keširanje prompta, koje utiče na cenu, ali ne i na broj obrađenih tokena. U poglavlju~4 predviđanje iz jednačine \eqref{eq:kvadratni} proverava se na izmerenim vrednostima.
+Trošak ulaznih tokena zato raste \emph{kvadratno} sa brojem koraka, što je teorijska osnova za zaključak da svaki dodatni korak, uključujući i refleksiju, nije besplatan. Ova procena zanemaruje keširanje prompta, koje utiče na cenu, ali ne i na broj obrađenih tokena. U poglavlju~\ref{ch:eksperimenti} predviđanje iz jednačine \eqref{eq:kvadratni} proverava se na izmerenim vrednostima.
+
+\section{Planiranje i razlaganje zadatka}
+
+Klasično planiranje traži niz akcija koji iz poznatog stanja vodi do cilja. Ovaj rad nema takav pretraživač. Razlaganje radi sam model, u jednom pozivu, i vraća spisak pod-zadataka.
+
+Least-to-most podsticanje radi to u dva koraka \cite{zhou2023leasttomost}. Prvo se zadatak razloži na prostija potpitanja. Zatim se ona rešavaju redom, a odgovor ranijeg ulazi u prompt sledećeg. Smišljeno je za zadatke u kojima kasniji korak zavisi od ranijeg.
+
+Prompt za razlaganje u ovom radu traži suprotno: pod-zadatke koje radnici mogu da reše nezavisno, najviše tri. Radnik ne vidi odgovor drugog radnika. Kod zbira dva broja to je loš raspored, jer zbir postoji tek kada su oba broja u istom kontekstu. Kod dva nepovezana pitanja raspored odgovara obrascu: svaki radnik traži svoj podatak, a sinteza samo nabraja. Zato skup zadataka, pored zavisnih računa, ima i pitanja sa dva nezavisna podatka. Iteracija v4 sme da nabraja, ali ne sme da računa. Iteracija v4b sme da na kraju pozove kalkulator, i to samo nad brojevima koje su radnici već vratili. To je uzak drugi korak least-to-most obrasca, ograničen na aritmetiku i na sam kraj, a ne prenos odgovora od radnika do radnika.
 
 \section{Multiagentska koordinacija}
 
@@ -67,9 +85,23 @@ Najčešći šablon je \emph{orkestrator--radnik}: centralni agent dinamički ra
 
 Agenti mogu da dele informacije na dva načina: kroz \emph{deljeno stanje} (svi čitaju i pišu isti zapis) ili \emph{razmenom poruka} (svaki ima privatan kontekst, a komunicira eksplicitno). Deljeno stanje pojednostavljuje koordinaciju, ali svaki agent nosi ceo kontekst. Razmena poruka drži kontekste manjim, ali zahteva da orkestrator pažljivo formuliše pod-zadatke. Implementacija iz poglavlja~3 koristi razmenu poruka.
 
-\paragraph{Cena.} Isti izvor navodi da agenti u njihovim podacima troše oko $4\times$ više tokena od običnog četa, a multiagentski sistemi oko $15\times$ više od četa \cite{anthropic2025multiagent}. Obratiti pažnju: osnova poređenja je \emph{čet}, a ne agent sa jednom petljom. Iz toga sledi da se u iteraciji v4 u odnosu na v3 ne očekuje povećanje od $15\times$, već samo oko $15/4\approx 3{,}75\times$, ako bi se Anthropic-ove brojke prenele na ovaj sistem. Ova procena je hipoteza koja se u poglavlju~4 proverava merenjem, a ne rezultat rada. Isti autori navode i da domeni u kojima svi agenti moraju da dele isti kontekst ili imaju mnogo međuzavisnosti nisu pogodni za multiagentski pristup \cite{anthropic2025multiagent}.
+\paragraph{Cena.} Isti izvor navodi da agenti u njihovim podacima troše oko $4\times$ više tokena od običnog četa, a multiagentski sistemi oko $15\times$ više od četa \cite{anthropic2025multiagent}. Obratiti pažnju: osnova poređenja je \emph{čet}, a ne agent sa jednom petljom. Iz toga sledi da se u iteraciji v4 u odnosu na v3 ne očekuje povećanje od $15\times$, već samo oko $15/4\approx 3{,}75\times$, ako bi se Anthropic-ove brojke prenele na ovaj sistem. Ova procena je hipoteza koja se u poglavlju~\ref{ch:eksperimenti} proverava merenjem, a ne rezultat rada. Isti autori navode i da domeni u kojima svi agenti moraju da dele isti kontekst ili imaju mnogo međuzavisnosti nisu pogodni za multiagentski pristup \cite{anthropic2025multiagent}.
 
-\paragraph{Standardi interoperabilnosti.} Protokoli poput MCP-a \cite{anthropic2024mcp} standardizuju kako se alati i izvori podataka izlažu modelima. \todo{Dodati i Agent2Agent (A2A) protokol sa proverenim izvorom pre navođenja.} Praktični deo ovog rada namerno implementira sopstveni, pojednostavljeni protokol (JSON poruke iz poglavlja~3) umesto standarda, jer je cilj razumevanje i merenje komponenata, a ne interoperabilnost.
+\paragraph{Standardi interoperabilnosti.} Protokol MCP \cite{anthropic2024mcp} standardizuje kako se alati i izvori podataka izlažu modelima. Drugi protokoli interoperabilnosti ovde se ne navode, jer za njih u ovom radu nije proveren izvor. Praktični deo namerno implementira sopstveni, pojednostavljeni protokol (JSON poruke iz poglavlja~3), jer je cilj razumevanje i merenje komponenata, a ne interoperabilnost.
+
+\section{Pretraga dokumenata}
+
+Alat \texttt{search\_docs} ne koristi neuronski indeks. Pasus dobija skor zbira, po rečima upita koje se u njemu javljaju,
+\[
+\sum_{t\in q\cap d}\mathrm{idf}(t)\cdot\bigl(1+\log \mathrm{tf}(t,d)\bigr),
+\qquad
+\mathrm{idf}(t)=\log\frac{n+1}{\mathrm{df}(t)+0{,}5},
+\]
+gde je $\mathrm{tf}$ broj pojavljivanja reči u pasusu, $\mathrm{df}$ broj pasusa u kojima se reč javlja, a $n$ broj pasusa. Ređa reč vredi više. To je ideja koju je Spärck Jones formulisala kao statističku specifičnost termina: specifičnost nije značenje reči, nego to koliko je retka u zbirci \cite{sparckjones1972specificity}.
+
+BM25 na istu ideju dodaje zasićenje učestalosti i kaznu za dužinu dokumenta \cite{robertson2009bm25}. Ovaj alat to nema. Svi pasusi u korpusu su kratki, pa kazna za dužinu malo menja poredak, ali zasićenje bi. Ako je traženi pasus van prvih $k$ rezultata, agent ga u toj opservaciji ne vidi. Zato se u metodologiji beleži da li je označeni deo pasusa uopšte bio među vraćenim, odvojeno od toga da li je konačan odgovor tačan.
+
+RAG ide dalje od leksičke pretrage \cite{lewis2020rag}. Parametarsko pamćenje je generativni model, a neparametarsko je gusti indeks pasusa, koga čita neuronski pretraživač. Model se obučava da te pasuse koristi pri generisanju. Ovde indeks nije gust, pretraživač nije obučen, a model nije fino podešen da čita pasuse. On ih dobija kao tekst u kontekstu, ako ih leksička pretraga uopšte vrati.
 
 \section{Evaluacija agenata}
 \label{sec:evaluacija}
@@ -107,7 +139,7 @@ a validnost poziva alata kao količnik ispravnih poziva i svih poziva,
 \end{equation}
 Trošak zadatka $i$ je zbir ulaznih i izlaznih tokena preko svih poziva modela, $C_i=\sum_{k}\bigl(n^{\text{in}}_{i,k}+n^{\text{out}}_{i,k}\bigr)$, a njegove vrednosti se čitaju iz polja o potrošnji koje vraća API provajdera.
 
-\paragraph{Zašto je evaluacija agenata teška.} Pored razloga navedenih u uvodu, tačnost konačnog odgovora ne garantuje da je putanja bila ispravna: agent može da pogodi odgovor netačnim rezonovanjem, a metrika \eqref{eq:tcr} to ne vidi. Zato se u radu uz ishod prate i metrike putanje (broj koraka, validnost poziva), a ispravnost automatske provere proverava se ručnim pregledom podskupa zadataka (poglavlje~4).
+\paragraph{Zašto je evaluacija agenata teška.} Pored razloga navedenih u uvodu, tačnost konačnog odgovora ne garantuje da je putanja bila ispravna: agent može da pogodi odgovor netačnim rezonovanjem, a metrika \eqref{eq:tcr} to ne vidi. Zato se u radu uz ishod prate i metrike putanje (broj koraka, validnost poziva), a ispravnost automatske provere proverava se ručnim pregledom podskupa zadataka (poglavlje~\ref{ch:eksperimenti}).
 
 \paragraph{LLM-as-judge.} Ocenjivanje drugim jezičkim modelom je rasprostranjeno, ali Zheng i saradnici \cite{zheng2023judge} dokumentuju sistematske pristrasnosti, među njima pristrasnost prema poziciji odgovora, prema dužini odgovora i prema sopstvenim odgovorima ocenjivača. Zadaci u ovom radu imaju jednoznačan očekivani odgovor, pa se tačnost proverava \emph{pravilima} (poklapanje broja ili imena), a ne drugim modelom. Time se izbegavaju ove pristrasnosti, uz cenu da pravila mogu pogrešno da prihvate ili odbace odgovor. Taj efekat se kvantifikuje ručnom proverom.
 

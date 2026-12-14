@@ -1,0 +1,29 @@
+{
+  "n_tasks": 22,
+  "task_completion_rate": 0.3181818181818182,
+  "mean_steps": 1.0,
+  "tool_call_validity": null,
+  "required_tools_used_rate": 0.0,
+  "hallucination_rate_unanswerable": 0.75,
+  "mean_llm_calls": 1.0,
+  "mean_tokens": 228.4090909090909,
+  "total_tokens": 5025,
+  "by_category": {
+    "lookup": {
+      "n": 9,
+      "completion_rate": 0.5555555555555556
+    },
+    "lookup_calc": {
+      "n": 4,
+      "completion_rate": 0.0
+    },
+    "multihop": {
+      "n": 5,
+      "completion_rate": 0.2
+    },
+    "unanswerable": {
+      "n": 4,
+      "completion_rate": 0.25
+    }
+  }
+}

@@ -17,8 +17,11 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs,array,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
 \usepackage{xcolor}
 \usepackage{listings}
+\usepackage{fvextra}
 \usepackage[hidelinks]{hyperref}
 
 % --- isečci koda (kao „Isečak kôda” u referentnim radovima) --------------------
@@ -53,10 +56,10 @@
   {\Large\bfseries DIPLOMSKI RAD\par}
   \vspace{1.5cm}
   {\LARGE\bfseries Dizajn, implementacija i evaluacija sopstvenog multiagentskog sistema zasnovanog na jezičkim modelima\par}
-  \todo{potvrditi radni naslov sa mentorom (varijanta 1 ili 2 iz kostura)}
+  \todo{potvrditi radni naslov sa mentorom}
   \vfill
   \begin{flushleft}
-    Kandidat:\\ Ignjat Krdžavac\\ RN \todo{broj indeksa}\\[1em]
+    Kandidat:\\ Ignjat Krdžavac\\ RN 115/2020\\[1em]
     Mentor:\\ dr Nemanja Ilić\\[1em]
     Članovi komisije:\\ dr Nemanja Ilić\\ \todo{drugi član komisije}
   \end{flushleft}
@@ -65,13 +68,16 @@
 \end{titlepage}
 
 \input{chapters/00_apstrakt}
-\tableofcontents
+{\singlespacing\tableofcontents}
 
 \input{chapters/01_uvod}
 \input{chapters/02_teorija}
 \input{chapters/03_implementacija}
+\input{chapters/03b_metodologija}
 \input{chapters/04_eksperimenti}
+\input{chapters/04b_diskusija}
 \input{chapters/05_zakljucak}
+\input{appendix/prompts}
 
 \bibliographystyle{unsrt}
 \bibliography{refs}

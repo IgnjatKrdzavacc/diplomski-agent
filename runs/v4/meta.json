@@ -1,0 +1,11 @@
+{
+  "iteration": "v4",
+  "provider": "openai",
+  "model": "gpt-4o-mini",
+  "temperature": 0,
+  "max_tokens": 1024,
+  "date": "2026-12-03",
+  "n_tasks": 30,
+  "tasks": "tasks/tasks.jsonl",
+  "corpus": "tasks/corpus"
+}

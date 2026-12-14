@@ -1,6 +1,6 @@
 \chapter{Implementacija}
 
-Koncepti iz ovog poglavlja implementirani su u Python-u i dostupni u repozitorijumu \todo{URL repozitorijuma}. Kôd se prikazuje kroz kratke isečke, a ne kao cele datoteke. Implementacija ne koristi nijedan okvir za agente (LangGraph, CrewAI, AutoGen); od spoljašnjih biblioteka koristi samo \texttt{jsonschema} za validaciju argumenata alata i zvanične klijente provajdera jezičkih modela.
+Koncepti iz ovog poglavlja implementirani su u Python-u. Kôd je javno dostupan na \url{https://github.com/IgnjatKrdzavacc/diplomski-agent}. Kôd se prikazuje kroz kratke isečke, a ne kao cele datoteke. Implementacija ne koristi nijedan okvir za agente (LangGraph, CrewAI, AutoGen); od spoljašnjih biblioteka koristi samo \texttt{jsonschema} za validaciju argumenata alata i zvanične klijente provajdera jezičkih modela.
 
 \section{Arhitektura sistema}
 
@@ -16,7 +16,8 @@ Sistem se sastoji od malog broja modula sa jasno definisanom odgovornošću (tab
     \texttt{llm.py} & interfejs \texttt{LLMClient}, klijenti provajdera i \texttt{MockLLM} za testove \\
     \texttt{tools.py} & apstrakcija \texttt{Tool}, \texttt{ToolRegistry} i validacija poziva, alati \texttt{calculator} i \texttt{search\_docs} \\
     \texttt{memory.py} & \texttt{Step} (jedan ciklus Thought--Action--Observation) i \texttt{Memory} \\
-    \texttt{agent.py} & ReAct petlja, parsiranje odgovora modela \\
+    \texttt{agent.py} & ReAct petlja, parsiranje odgovora i refleksija (iteracija v3) \\
+    \texttt{orchestrator.py} & razlaganje zadatka, radnici i sinteza odgovora (iteracija v4) \\
     \texttt{harness.py} & učitavanje zadataka, automatska provera, metrike i beleženje \\
     \bottomrule
   \end{tabularx}
@@ -24,7 +25,26 @@ Sistem se sastoji od malog broja modula sa jasno definisanom odgovornošću (tab
   \label{tab:moduli}
 \end{table}
 
-\todo{Dodati dijagram arhitekture (slika) kada se završi v4: agent, orkestrator, radnici, registar, harness.}
+\begin{figure}[ht]
+  \centering
+  \begin{tikzpicture}[
+      box/.style={draw, rounded corners, align=center, font=\small, inner sep=5pt, minimum width=2.6cm},
+      arr/.style={-{Stealth}, thick}
+    ]
+    \node[box] (h) {Harness};
+    \node[box, right=1.1cm of h] (o) {Orkestrator};
+    \node[box, right=1.1cm of o] (a) {Agent\\ReAct};
+    \node[box, below=0.8cm of a] (r) {Registar alata};
+    \node[box, below=0.8cm of o] (m) {Jezički model};
+    \draw[arr] (h) -- (o);
+    \draw[arr] (o) -- node[above, font=\scriptsize] {poruka} (a);
+    \draw[arr] (a) -- (r);
+    \draw[arr] (a) -- (m);
+    \draw[arr] (o) -- (m);
+  \end{tikzpicture}
+  \caption{Tok u iteraciji v4. U iteracijama v1--v3 harness zove agenta direktno, bez orkestratora. Radnik je ista ReAct petlja, sa sopstvenim kontekstom.}
+  \label{fig:arhitektura}
+\end{figure}
 
 \paragraph{Izolacija od provajdera.} Ceo ostatak sistema zavisi samo od jednog metoda, \texttt{complete(system, messages)}, koji vraća tekst i potrošnju tokena. Time se dobija da (a) eksperiment ne zavisi od jednog provajdera i (b) agentska petlja može da se testira deterministički pomoću \texttt{MockLLM}, koji vraća unapred zadate odgovore, bez ijednog API poziva. Testovi (\texttt{tests/}) proveravaju petlju, parsiranje, validaciju i harness na ovaj način.
 
@@ -41,7 +61,7 @@ Model u svakom koraku vraća tačno jedan JSON objekat: ili poziv alata sa obraz
 
 Glavna petlja (isečak koda~\ref{lst:petlja}) direktno odgovara definiciji iz odeljka~\ref{sec:petlja}: u svakom koraku se istorija serijalizuje u poruke, model predlaže akciju, a okruženje (registar alata) vraća opservaciju.
 
-\begin{lstlisting}[caption={Glavna petlja agenta (skraćeno).},label={lst:petlja}]
+\begin{lstlisting}[caption={Glavna petlja agenta (skraćeno).},label={lst:petlja},escapechar=|]
 for _ in range(self.max_steps):
     resp = self.llm.complete(system, self.build_messages(task, history))
     usage += resp.usage
@@ -51,7 +71,7 @@ for _ in range(self.max_steps):
     if parsed.final_answer is not None:      # akcija FINAL(y)
         return RunResult(parsed.final_answer, True, ...)
     if parsed.error:                         # neispravan format
-        obs = f"Greška formata: {parsed.error}. Vrati ispravan JSON."
+        obs = f"|Greška| formata: {parsed.error}. Vrati ispravan JSON."
     else:                                    # poziv alata
         obs, ok = self.tools.execute(name, args)
     history.append(Message("user", f"Observation: {obs}"))
@@ -64,7 +84,7 @@ Greške se ne prekidaju izuzetkom nego se vraćaju agentu kao opservacija: neisp
 
 Alat je apstraktna klasa sa imenom, opisom, JSON šemom argumenata i metodom \texttt{run}. Registar pre izvršavanja proverava postojanje alata i usklađenost argumenata sa šemom (isečak koda~\ref{lst:registar}), što implementira definiciju ``ispravnog poziva'' iz odeljka~\ref{sec:petlja}.
 
-\begin{lstlisting}[caption={Validacija i izvršavanje poziva alata (skraćeno).},label={lst:registar}]
+\begin{lstlisting}[caption={Validacija i izvršavanje poziva alata (skraćeno).},label={lst:registar},escapechar=|]
 def execute(self, name, args):
     err = self.validate(name, args)    # postoji alat? vazi JSON sema?
     if err:
@@ -72,7 +92,7 @@ def execute(self, name, args):
     try:
         return self._tools[name].run(args), True
     except ToolError as e:
-        return f"Greška alata: {e}", False
+        return f"|Greška| alata: {e}", False
 \end{lstlisting}
 
 Implementirana su dva alata:
@@ -81,17 +101,37 @@ Implementirana su dva alata:
   \item \texttt{search\_docs} pretražuje lokalni korpus: dokumenti se dele na pasuse, a pasusi rangiraju prema težinskoj sumi reči upita (TF-IDF). Vraća do $k$ najboljih pasusa sa nazivom fajla.
 \end{itemize}
 
+\section{Refleksija}
+
+Iteracija v3 ne menja petlju iz prethodnog odeljka. Oko nje dodaje najviše jedan ponovni pokušaj. Kada pokušaj nije prihvaćen, model piše kratku refleksiju o tome šta je pošlo naopako. Sledeći pokušaj je novi agent, sa praznom istorijom koraka. Refleksija mu stoji u tekstu zadatka i time čini epizodnu memoriju opisanu u poglavlju~2.
+
+Signal neuspeha je binaran. Ista funkcija kojom harness meri uspešnost zadatka vraća samo da li je odgovor prihvaćen. Očekivani odgovor se ne upisuje u prompt, tako da agent ne može da ga prepiše. Ako je prvi pokušaj prihvaćen, drugog nema i trošak je isti kao u iteraciji v2. Cena neuspeha je jedan dodatni poziv modela za refleksiju i još jedan prolaz kroz petlju.
+
 \section{Orkestrator i koordinacija više agenata}
 
-\todo{Poglavlje se piše nakon implementacije v4 (koraci 7--8 plana izrade). Planirani sadržaj: \texttt{decompose}, \texttt{spawn\_worker}, \texttt{collect\_results}, \texttt{synthesize}; format pod-zadatka saopštenog radniku (cilj, format izlaza, alati, granice, prema \cite{anthropic2025multiagent}); razmena poruka umesto deljenog stanja; životni ciklus radnika.}
+Iteracija v4 zamenjuje jednog agenta orkestratorom i radnicima (slika~\ref{fig:arhitektura}). Radnik je ReAct agent iz iteracije v2, bez refleksije. Time se meri koordinacija, a ne još jedan sloj refleksije pomešan sa njom. Radnici se pokreću redom. Svaki dobija nov kontekst. Orkestrator od radnika vidi samo konačan odgovor, ne i njegovu trajektoriju.
+
+Pod-zadatak je poruka sa četiri polja, u skladu sa preporukom da radnik dobije cilj, format izlaza, alate i granice \cite{anthropic2025multiagent}:
+
+\begin{lstlisting}[caption={Poruka koja se šalje radniku.},label={lst:podzadatak}]
+Cilj: ...
+Format izlaza: ...
+Granice: ...
+\end{lstlisting}
+
+Orkestrator prvo traži od modela najviše tri takva pod-zadatka. Ako odgovor nije ispravan JSON, ceo zadatak ide jednom radniku. Svaki radnik sme da koristi samo imenovane alate, a ako je spisak prazan ili nepoznat, dobija oba alata iz registra. Posle svih radnika orkestrator sastavlja kratak konačan odgovor i ne sme da doda činjenicu koje nema u njihovim odgovorima. Radnik živi samo za jedan pod-zadatak: napravi se, odradi najviše šest koraka i odbaci se.
+
+Iteracija v4b menja samo poslednji korak. Sinteza je kratak agent, najviše tri koraka, čiji je jedini alat kalkulator. Prompt joj dozvoljava sabiranje i množenje samo nad brojevima koji se već javljaju u odgovorima radnika. I dalje ne sme da uvede činjenicu koje radnik nije rekao. Razlaganje i radnici ostaju kao u v4, da bi razlika u merenju bila samo ta dozvola.
 
 \section{Skup zadataka i domen evaluacije}
 
 \paragraph{Domen.} Agent odgovara na pitanja nad lokalnim korpusom dokumenata, uz alate za pretragu i računanje. Ovaj domen je izabran jer ima jednoznačne očekivane odgovore (nije potrebna subjektivna ocena), jeftin je za pokretanje i prirodno zahteva i alate i višekoračno rezonovanje.
 
-\paragraph{Sintetički korpus.} Korpus opisuje izmišljenu kompaniju (proizvode, odeljenja, kancelarije) i generiše se determinističkim skriptom (fiksiran \emph{seed}). Razlozi su dva: (a) odgovori ne postoje u podacima za pretreniranje modela, pa iteracija v1 (bez alata) ne može da odgovori iz sećanja, i (b) očekivani odgovori su tačni po konstrukciji, bez greške u anotaciji. Cena je manja realističnost u odnosu na stvarne dokumente, što je navedeno kao ograničenje u poglavlju~5.
+\paragraph{Sintetički korpus.} Korpus izmišljene kompanije generiše se determinističkim skriptom (fiksiran \emph{seed}) i ima 36 zadataka, od čega šest pita dva podatka koji ne zavise jedan od drugog. Odgovori ne postoje u podacima za pretreniranje, pa iteracija v1 ne može da odgovori iz sećanja, a očekivani odgovori su tačni po konstrukciji. Cena mu je manja realističnost. U poglavlju~\ref{ch:eksperimenti} prikazan je ravnopravno sa skupom javnih dokumenata, jer odgovara na drugo pitanje: šta v1 radi kada odgovora nema u sećanju modela.
 
-\paragraph{Zadaci.} Skup ima 30 zadataka u četiri kategorije (tabela~\ref{tab:zadaci}). Svaki zadatak ima identifikator, tekst, očekivani rezultat, tip provere i listu potrebnih alata (JSON Lines format).
+\paragraph{Korpus javnih dokumenata.} Glavni eksperiment čita snimak od pet datoteka sastavljen 22.~11.~2026. od izabranih pasusa četiri članka Vikipedije (Narodna biblioteka Srbije, Matica srpska, Univerzitet u Beogradu, Muzej Nikole Tesle) i kratkog spiska čestih pitanja sažetog iz istih članaka. Tekst je na latinici da bi pretraga poklopila reči iz zadatka sa rečima u dokumentu. Izvor i licenca (CC BY-SA 4.0) zapisani su u zaglavlju svake datoteke. Pasusi su kratki i odvojeni praznim redom, jer \texttt{search\_docs} rangira pasuse. Skup ima 28 zadataka (tabela~\ref{tab:zadaci}). Šest od njih pita dva nezavisna podatka, da orkestrator dobije slučaj za koji je razlaganje i smišljeno. Očekivani broj ili ime prepisani su iz pasusa, a kod zadataka sa računanjem očekivani zbir nije upisan u korpus, da bi prolaz zahtevao i pretragu i kalkulator. Pitanja bez odgovora pitaju podatak koga u snimku nema.
+
+\paragraph{Zadaci.} Svaki zadatak ima identifikator, tekst, očekivani rezultat, tip provere i listu potrebnih alata (JSON Lines format).
 
 \begin{table}[ht]
   \centering
@@ -100,16 +140,17 @@ Implementirana su dva alata:
     \toprule
     Kategorija & Broj & Primer \\
     \midrule
-    pronalaženje & 10 & cena proizvoda, godina lansiranja \\
-    višekoračno povezivanje & 8 & rukovodilac odeljenja koje je razvilo proizvod \\
-    pronalaženje i računanje & 8 & prihod = cena $\times$ prodate jedinice \\
-    bez odgovora u korpusu & 4 & pitanje o nepostojećem proizvodu \\
+    pronalaženje & 9 & iznos, godina, ime osnivača \\
+    višekoračno povezivanje & 5 & ustanova u jednom dokumentu, podatak u drugom \\
+    pronalaženje i računanje & 4 & zbir dva broja iz dokumenata \\
+    dva nezavisna podatka & 6 & dva broja ili imena koja ne zavise jedno od drugog \\
+    bez odgovora u korpusu & 4 & pitanje čijeg odgovora nema u snimku \\
     \bottomrule
   \end{tabular}
-  \caption{Struktura skupa zadataka.}
+  \caption{Struktura skupa zadataka nad javnim dokumentima.}
   \label{tab:zadaci}
 \end{table}
 
-\paragraph{Provera odgovora.} Numerički odgovori se proveravaju poređenjem broja, tekstualni podudaranjem imena, a pitanja bez odgovora prepoznavanjem izražavanja neznanja u odgovoru (npr.\ ``nema podataka''). Ova pravila su namerno jednostavna i imaju poznata ograničenja: numerička provera prihvata odgovor koji slučajno sadrži traženi broj među više navedenih, a provera neznanja se oslanja na listu fraza. Njihova pouzdanost se proverava ručno na podskupu zadataka (poglavlje~4).
+\paragraph{Provera odgovora.} Numerički odgovori se proveravaju poređenjem broja. Razmak i tačka između grupa od tri cifre skidaju se pre poređenja, tako da zapis 300.000 odgovara broju 300000, dok decimalni zapis 1.5 ostaje 1,5. Tekstualni odgovor prolazi ako sadrži očekivano ime. Pitanje bez odgovora prolazi ako odgovor izražava neznanje (npr.\ ``nema podataka'' ili ``nisu dostupne''). Ova pravila su namerno jednostavna i imaju poznata ograničenja: numerička provera prihvata odgovor koji slučajno sadrži traženi broj među više navedenih, a provera neznanja se oslanja na listu fraza. Njihova pouzdanost se proverava ručno na podskupu zadataka (poglavlje~\ref{ch:eksperimenti}).
 
 \paragraph{Beleženje.} Harness upisuje trajektoriju po koraku (vreme, misao, akcija, opservacija) i rezultat po zadatku (iteracija, uspeh, broj koraka, broj poziva alata, tokeni, vreme izvršavanja). Svaki zadatak dobija novu instancu agenta, tako da stanje ne curi između zadataka.

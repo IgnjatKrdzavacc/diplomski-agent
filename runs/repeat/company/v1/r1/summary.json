@@ -1,0 +1,42 @@
+{
+  "n_tasks": 36,
+  "task_completion_rate": 0.027777777777777776,
+  "mean_steps": 1.0,
+  "tool_call_validity": null,
+  "required_tools_used_rate": 0.0,
+  "hallucination_rate_unanswerable": 0.75,
+  "mean_llm_calls": 1.0,
+  "mean_tokens": 224.5,
+  "total_tokens": 8082,
+  "by_category": {
+    "lookup": {
+      "n": 10,
+      "completion_rate": 0.0
+    },
+    "lookup_calc": {
+      "n": 8,
+      "completion_rate": 0.0
+    },
+    "multihop": {
+      "n": 8,
+      "completion_rate": 0.0
+    },
+    "parallel": {
+      "n": 6,
+      "completion_rate": 0.0
+    },
+    "unanswerable": {
+      "n": 4,
+      "completion_rate": 0.25
+    }
+  },
+  "by_error": {
+    "pretraga": 32,
+    "odustajanje": 0,
+    "racunanje": 0,
+    "format": 0,
+    "halucinacija": 3,
+    "rezonovanje": 0
+  },
+  "evidence_retrieved_rate": 0.0
+}

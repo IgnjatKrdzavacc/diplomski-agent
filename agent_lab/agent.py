@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .llm import LLMClient, Message, Usage
+from .llm import LLMClient, LLMResponse, Message, Usage
 from .memory import Memory, Step
 from .tools import ToolRegistry
 
@@ -84,6 +84,10 @@ def extract_json(text: str) -> dict[str, Any] | None:
     return None
 
 
+def _tok(resp: LLMResponse) -> dict[str, int]:
+    return {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}
+
+
 def parse_response(text: str) -> Parsed:
     obj = extract_json(text)
     if obj is None:
@@ -117,14 +121,18 @@ class Agent:
         tools: ToolRegistry | None = None,
         max_steps: int = 8,
         memory_factory=Memory,
+        system: str | None = None,
     ):
         self.llm = llm
         self.tools = tools if tools is not None else ToolRegistry()
         self.max_steps = max_steps
         self._memory_factory = memory_factory
+        self._system = system
 
     # -- prompt ------------------------------------------------------------
     def system_prompt(self) -> str:
+        if self._system is not None:
+            return self._system
         if len(self.tools):
             return SYSTEM_TEMPLATE.format(
                 tools_section=_TOOLS_WITH.format(tools=self.tools.describe()),
@@ -151,20 +159,118 @@ class Agent:
             parsed = parse_response(resp.text)
 
             if parsed.final_answer is not None:
-                memory.add(Step(parsed.thought, None, None))
+                memory.add(Step(parsed.thought, None, None, **_tok(resp)))
                 return RunResult(
                     parsed.final_answer, True, memory.steps, usage, "final_answer"
                 )
 
             if parsed.error:
                 obs = f"Greška formata: {parsed.error}. Vrati ispravan JSON."
-                memory.add(Step(parsed.thought, None, obs, tool_ok=False, parse_error=True))
+                memory.add(
+                    Step(parsed.thought, None, obs, tool_ok=False, parse_error=True, **_tok(resp))
+                )
                 history.append(Message("user", f"Observation: {obs}"))
                 continue
 
             assert parsed.action is not None
             obs, ok = self.tools.execute(parsed.action["name"], parsed.action["args"])
-            memory.add(Step(parsed.thought, parsed.action, obs, tool_ok=ok))
+            memory.add(Step(parsed.thought, parsed.action, obs, tool_ok=ok, **_tok(resp)))
             history.append(Message("user", f"Observation: {obs}"))
 
         return RunResult(None, False, memory.steps, usage, "max_steps")
+
+
+# ---------------------------------------------------------------------------
+# v3 — refleksija (Reflexion): neuspešan pokušaj ostavlja verbalni zapis,
+# sledeći pokušaj počinje sa tim zapisom u kontekstu. Evaluator vraća samo
+# uspeh/neuspeh i nikad očekivani odgovor.
+# ---------------------------------------------------------------------------
+_REFLECT_SYSTEM = """Ti pišeš kratku refleksiju o neuspešnom pokušaju agenta.
+Ne nagađaj tačan odgovor i ne izmišljaj činjenice kojih nema u trajektoriji.
+U SVAKOM odgovoru vrati TAČNO JEDAN JSON objekat i ništa drugo:
+{"reflection": "šta je pošlo naopako i šta u sledećem pokušaju uraditi drugačije"}"""
+
+
+def _reflection_text(raw: str) -> str:
+    obj = extract_json(raw)
+    if isinstance(obj, dict) and obj.get("reflection"):
+        return str(obj["reflection"]).strip()
+    return raw.strip()[:500]
+
+
+class ReflectiveAgent:
+    """Jedan ReAct agent plus najviše jedan ponovni pokušaj posle neuspeha."""
+
+    def __init__(
+        self,
+        llm: LLMClient,
+        tools: ToolRegistry | None = None,
+        max_steps: int = 8,
+        max_attempts: int = 2,
+    ):
+        if max_attempts < 1:
+            raise ValueError("max_attempts mora biti bar 1")
+        self.llm = llm
+        self.tools = tools if tools is not None else ToolRegistry()
+        self.max_steps = max_steps
+        self.max_attempts = max_attempts
+        self._evaluate = None  # Callable[[str | None], bool] | None
+
+    def set_evaluator(self, evaluate) -> None:
+        """Postavlja proveru koja vraća samo da li je odgovor prihvaćen."""
+        self._evaluate = evaluate
+
+    def _succeeded(self, result: RunResult) -> bool:
+        if not result.finished:
+            return False
+        if self._evaluate is None:
+            return True
+        return bool(self._evaluate(result.answer))
+
+    def _with_memory(self, task: str, reflections: list[str]) -> str:
+        if not reflections:
+            return task
+        lines = "\n".join(f"{i}. {text}" for i, text in enumerate(reflections, 1))
+        return (
+            f"{task}\n\nIz epizodne memorije (refleksije o prethodnim neuspešnim pokušajima):\n{lines}"
+        )
+
+    def _reflect(self, task: str, result: RunResult) -> LLMResponse:
+        parts = [f"Zadatak: {task}", f"Odgovor: {result.answer}", "Ishod: neuspešan.", "Trajektorija:"]
+        for step in result.steps:
+            parts.append(
+                f"thought: {step.thought}\naction: {step.action}\nobservation: {step.observation}"
+            )
+        return self.llm.complete(_REFLECT_SYSTEM, [Message("user", "\n".join(parts))])
+
+    def run(self, task: str) -> RunResult:
+        reflections: list[str] = []
+        all_steps: list[Step] = []
+        usage = Usage()
+        last: RunResult | None = None
+        for attempt in range(self.max_attempts):
+            last = Agent(self.llm, self.tools, self.max_steps).run(
+                self._with_memory(task, reflections)
+            )
+            usage += last.usage
+            all_steps.extend(last.steps)
+            if self._succeeded(last) or attempt + 1 == self.max_attempts:
+                break
+            reflected = self._reflect(task, last)
+            usage += reflected.usage
+            text = _reflection_text(reflected.text)
+            reflections.append(text)
+            all_steps.append(
+                Step(
+                    text,
+                    None,
+                    "refleksija sačuvana u epizodnoj memoriji",
+                    **_tok(reflected),
+                )
+            )
+        assert last is not None
+        last.steps = all_steps
+        last.usage = usage
+        last.extra["reflections"] = list(reflections)
+        last.extra["attempts"] = len(reflections) + 1
+        return last
