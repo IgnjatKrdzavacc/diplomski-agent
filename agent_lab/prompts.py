@@ -44,7 +44,10 @@ def write_prompt_appendix(path: Path, corpus: Path) -> None:
     path.write_text(
         "\\chapter{Prilog: promptovi}\n\n"
         "Ovo su sistemske poruke korišćene u ponovljenim pokretanjima. "
-        "Generisane su iz istog koda koji šalje zahtev modelu.\n\n"
+        "Generisane su iz istog koda koji šalje zahtev modelu. "
+        "U sintezi v4b format odgovora poslat je sa udvojenim vitičastim zagradama, "
+        "onako kako stoji ispod. Model je i tada zvao kalkulator. "
+        "Ta pokretanja nisu ponovljena.\n\n"
         "\\begin{Verbatim}[breaklines,fontsize=\\small,breaksymbolleft={},breaksymbolright={}]\n"
         + body
         + "\\end{Verbatim}\n",

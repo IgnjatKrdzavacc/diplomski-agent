@@ -247,6 +247,23 @@ def test_tasks_are_consistent_with_corpus():
             assert str(int(t.expected)) in hay
 
 
+def test_generator_reproduces_committed_tasks():
+    import random
+
+    from tasks.generate import SEED, build, make_tasks
+
+    rng = random.Random(SEED)
+    products, depts, offices = build(rng)
+    generated = make_tasks(rng, products, depts, offices)
+    committed = [
+        json.loads(line)
+        for line in (ROOT / "tasks" / "tasks.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert generated == committed
+    assert sum(t["category"] == "parallel" for t in generated) == 6
+
+
 def test_wiki_tasks_match_corpus():
     tasks = load_tasks(ROOT / "tasks" / "tasks_wiki.jsonl")
     assert len(tasks) >= 20
@@ -353,6 +370,7 @@ def test_prompt_text_includes_both_syntheses(tmp_path):
     assert "\\begin{Verbatim}" in written
     assert "lstlisting" not in written
     assert "rešava zadatke" in written
+    assert "udvojenim vitičastim zagradama" in written
     assert written.strip().endswith("\\end{Verbatim}")
 
 

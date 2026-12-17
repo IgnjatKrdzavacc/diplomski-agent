@@ -1,7 +1,7 @@
 \chapter{Diskusija}
 \label{ch:diskusija}
 
-Merenje iz poglavlja~\ref{ch:eksperimenti} treba čitati uz ograničenja iz poglavlja~2, ne kao ocenu multiagentskih sistema uopšte.
+Merenje iz poglavlja~\ref{ch:eksperimenti} treba čitati uz ograničenja na kraju ovog poglavlja, ne kao ocenu multiagentskih sistema uopšte.
 
 Russell i Norvig razdvajaju funkciju agenta od programa koji je izvršava, a racionalnost vezuju za meru uspeha, ne za jedan tačan tekst \cite{russell2020aima}. Ovde je mera uspeha naknadna provera konačnog odgovora. Agent koji nađe oba sabirka, a ne vrati zbir, pada. Agent koji zbir pogodi iz sećanja, bez pasusa, prolazi. To je svojstvo metrike. Zato se pored nje vodi i to da li je pasus uopšte stigao.
 
@@ -13,4 +13,10 @@ Pretraga je leksička i kratka, u duhu ponderisanja retkih reči \cite{sparckjon
 
 Hipoteza o $3{,}75$ puta više tokena nije potvrđena ni posle pet pokretanja. Radnik je i dalje ReAct agent bez refleksije, a zadaci stanu u nekoliko pasusa. v4 košta oko koliko i v2. v4b košta više, jer je sinteza dobila svoju petlju, a uspešnost joj ne raste. Skuplja varijanta ovde nije tačnija.
 
-Temperatura $0$ nije dala pet identičnih pokretanja. Raspon je manji od Wilsonovog intervala jednog pokretanja. Zaključak koji preživi oba iskaza jeste poredak koji se u rasponu ne preokreće: alati pomažu, refleksija pomaže malo ili na izmišljenoj kompaniji jasno, orkestrator na ovim zadacima ne pomaže, a kalkulator samo u sintezi ne popravlja zbir. Zaključak koji ne preživi jeste tačna treća decimala jednog pokretanja.
+Temperatura $0$ nije dala pet identičnih pokretanja. Raspon je manji od Wilsonovog intervala jednog pokretanja. Znakovni test na uparenim zadacima, na izmišljenoj kompaniji, odvaja v2 od v4 i v4b. Na javnom skupu v2 prema v4 nije značajan. Zaključak koji preživi oba iskaza jeste poredak koji se u rasponu ne preokreće: alati pomažu, refleksija pomaže malo ili na izmišljenoj kompaniji jasno, orkestrator na ovim zadacima ne pomaže, a kalkulator samo u sintezi ne popravlja zbir. Zaključak koji ne preživi jeste tačna treća decimala jednog pokretanja.
+
+\section{Ograničenja}
+
+Signal za drugi pokušaj u v3 jeste ista provera kojom se meri uspeh. Očekivani odgovor ne ulazi u prompt, što je rečeno u poglavlju~3, ali harness zna da li je odgovor prihvaćen. Agent u upotrebi taj bit ne bi imao, jer ne bi imao tačan odgovor pored sebe. Dobitak v3 je zato gornja granica refleksije uz signal koji dolazi iz provere, ne iz samog agenta.
+
+Indeks pretrage ima 29 pasusa u korpusu kompanije, 557 reči, i 31 pasus u javnom snimku, 580 reči. Pitanja su šabloni: menja se ime proizvoda, grada ili ustanove, a rečenica ostaje ista. Zato 28 i 36 precenjuju broj različitih problema. Jedan model, \texttt{gpt-4o-mini}, i temperatura $0$ mere ovaj protokol. Pet pokretanja meri šum servisa. Ne mere drugi model niti drugu temperaturu.

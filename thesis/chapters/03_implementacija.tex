@@ -123,34 +123,8 @@ Orkestrator prvo traži od modela najviše tri takva pod-zadatka. Ako odgovor ni
 
 Iteracija v4b menja samo poslednji korak. Sinteza je kratak agent, najviše tri koraka, čiji je jedini alat kalkulator. Prompt joj dozvoljava sabiranje i množenje samo nad brojevima koji se već javljaju u odgovorima radnika. I dalje ne sme da uvede činjenicu koje radnik nije rekao. Razlaganje i radnici ostaju kao u v4, da bi razlika u merenju bila samo ta dozvola.
 
-\section{Skup zadataka i domen evaluacije}
+\section{Beleženje}
 
-\paragraph{Domen.} Agent odgovara na pitanja nad lokalnim korpusom dokumenata, uz alate za pretragu i računanje. Ovaj domen je izabran jer ima jednoznačne očekivane odgovore (nije potrebna subjektivna ocena), jeftin je za pokretanje i prirodno zahteva i alate i višekoračno rezonovanje.
+Korpus, zadaci i pravila provere opisani su u poglavlju~\ref{ch:metodologija}. Skripta sa fiksiranim \emph{seed}-om pravi korpus izmišljene kompanije i svih 36 zadataka, uključujući šest pitanja sa dva nezavisna podatka.
 
-\paragraph{Sintetički korpus.} Korpus izmišljene kompanije generiše se determinističkim skriptom (fiksiran \emph{seed}) i ima 36 zadataka, od čega šest pita dva podatka koji ne zavise jedan od drugog. Odgovori ne postoje u podacima za pretreniranje, pa iteracija v1 ne može da odgovori iz sećanja, a očekivani odgovori su tačni po konstrukciji. Cena mu je manja realističnost. U poglavlju~\ref{ch:eksperimenti} prikazan je ravnopravno sa skupom javnih dokumenata, jer odgovara na drugo pitanje: šta v1 radi kada odgovora nema u sećanju modela.
-
-\paragraph{Korpus javnih dokumenata.} Glavni eksperiment čita snimak od pet datoteka sastavljen 22.~11.~2026. od izabranih pasusa četiri članka Vikipedije (Narodna biblioteka Srbije, Matica srpska, Univerzitet u Beogradu, Muzej Nikole Tesle) i kratkog spiska čestih pitanja sažetog iz istih članaka. Tekst je na latinici da bi pretraga poklopila reči iz zadatka sa rečima u dokumentu. Izvor i licenca (CC BY-SA 4.0) zapisani su u zaglavlju svake datoteke. Pasusi su kratki i odvojeni praznim redom, jer \texttt{search\_docs} rangira pasuse. Skup ima 28 zadataka (tabela~\ref{tab:zadaci}). Šest od njih pita dva nezavisna podatka, da orkestrator dobije slučaj za koji je razlaganje i smišljeno. Očekivani broj ili ime prepisani su iz pasusa, a kod zadataka sa računanjem očekivani zbir nije upisan u korpus, da bi prolaz zahtevao i pretragu i kalkulator. Pitanja bez odgovora pitaju podatak koga u snimku nema.
-
-\paragraph{Zadaci.} Svaki zadatak ima identifikator, tekst, očekivani rezultat, tip provere i listu potrebnih alata (JSON Lines format).
-
-\begin{table}[ht]
-  \centering
-  \small
-  \begin{tabular}{@{}lrl@{}}
-    \toprule
-    Kategorija & Broj & Primer \\
-    \midrule
-    pronalaženje & 9 & iznos, godina, ime osnivača \\
-    višekoračno povezivanje & 5 & ustanova u jednom dokumentu, podatak u drugom \\
-    pronalaženje i računanje & 4 & zbir dva broja iz dokumenata \\
-    dva nezavisna podatka & 6 & dva broja ili imena koja ne zavise jedno od drugog \\
-    bez odgovora u korpusu & 4 & pitanje čijeg odgovora nema u snimku \\
-    \bottomrule
-  \end{tabular}
-  \caption{Struktura skupa zadataka nad javnim dokumentima.}
-  \label{tab:zadaci}
-\end{table}
-
-\paragraph{Provera odgovora.} Numerički odgovori se proveravaju poređenjem broja. Razmak i tačka između grupa od tri cifre skidaju se pre poređenja, tako da zapis 300.000 odgovara broju 300000, dok decimalni zapis 1.5 ostaje 1,5. Tekstualni odgovor prolazi ako sadrži očekivano ime. Pitanje bez odgovora prolazi ako odgovor izražava neznanje (npr.\ ``nema podataka'' ili ``nisu dostupne''). Ova pravila su namerno jednostavna i imaju poznata ograničenja: numerička provera prihvata odgovor koji slučajno sadrži traženi broj među više navedenih, a provera neznanja se oslanja na listu fraza. Njihova pouzdanost se proverava ručno na podskupu zadataka (poglavlje~\ref{ch:eksperimenti}).
-
-\paragraph{Beleženje.} Harness upisuje trajektoriju po koraku (vreme, misao, akcija, opservacija) i rezultat po zadatku (iteracija, uspeh, broj koraka, broj poziva alata, tokeni, vreme izvršavanja). Svaki zadatak dobija novu instancu agenta, tako da stanje ne curi između zadataka.
+Harness upisuje trajektoriju po koraku (vreme, misao, akcija, opservacija) i rezultat po zadatku (iteracija, uspeh, broj koraka, broj poziva alata, tokeni, vreme izvršavanja). Svaki zadatak dobija novu instancu agenta, tako da stanje ne curi između zadataka.

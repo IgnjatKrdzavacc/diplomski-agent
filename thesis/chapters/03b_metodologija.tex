@@ -5,13 +5,35 @@ Ovo poglavlje skuplja ono što je u merenju fiksirano pre čitanja odgovora: sku
 
 \section{Skupovi zadataka}
 
-Dva skupa ostaju jedan pored drugog, jer odgovaraju na dva pitanja. Izmišljena kompanija ima 36 zadataka. Odgovora nema u javnom tekstu, pa model bez alata ne može da pogodi iz sećanja. Javni snimak ima 28 zadataka nad pasusima od 22.~11.~2026. Tu model ponekad već zna činjenicu, pa uspeh osnovne linije nije nula.
+Dva skupa ostaju jedan pored drugog, jer odgovaraju na dva pitanja. Agent odgovara nad lokalnim dokumentima, uz pretragu i računanje, jer očekivani odgovor nije stvar ukusa.
 
-Oba skupa imaju iste vrste pitanja. Pronalaženje traži jedan broj ili ime iz jednog pasusa. Višekoračno povezivanje traži podatak koji se dobija spajanjem dva pasusa. Pronalaženje i računanje traži zbir ili proizvod koji u korpusu nije upisan. Pitanje bez odgovora traži podatak koga u snimku nema, i tačan ishod je uzdržavanje. Šest pitanja u svakom skupu, kategorija dva nezavisna podatka, traži dva broja ili imena koja ne zavise jedno od drugog. Ta pitanja daju orkestratoru slučaj u kome razlaganje ima smisla. Zavisni računi ostaju, jer na njima se vidi cena cepanja konteksta.
+Izmišljena kompanija ima 36 zadataka. Korpus i zadatke pravi ista skripta, sa fiksiranim \emph{seed}-om. Šest pitanja traži dva podatka koji ne zavise jedan od drugog. Odgovora nema u javnom tekstu, pa model bez alata ne može da odgovori iz sećanja, a očekivani odgovori su tačni po konstrukciji. Cena je manja realističnost.
+
+Javni snimak ima 28 zadataka. Sastavljen je 22.~11.~2026. od pet datoteka: izabrani pasusi četiri članka Vikipedije (Narodna biblioteka Srbije, Matica srpska, Univerzitet u Beogradu, Muzej Nikole Tesle) i kratak spisak čestih pitanja sažet iz istih članaka. Tekst je na latinici. Izvor i licenca (CC BY-SA 4.0) stoje u zaglavlju svake datoteke. Pasusi su kratki i odvojeni praznim redom, jer pretraga rangira pasuse. Šest pitanja traži dva nezavisna podatka. Očekivani broj ili ime prepisani su iz pasusa. Kod računanja očekivani zbir nije upisan u korpus. Pitanje bez odgovora pita podatak koga u snimku nema. Na ovom skupu model ponekad već zna činjenicu, pa uspeh osnovne linije nije nula.
+
+Oba skupa imaju iste vrste pitanja. Pronalaženje traži jedan broj ili ime iz jednog pasusa. Višekoračno povezivanje traži podatak koji se dobija spajanjem dva pasusa. Pronalaženje i računanje traži zbir ili proizvod koji u korpusu nije upisan. Pitanje bez odgovora traži podatak koga u snimku nema, i tačan ishod je uzdržavanje. Šest pitanja u svakom skupu, kategorija dva nezavisna podatka, traži dva broja ili imena koja ne zavise jedno od drugog. Ta pitanja daju orkestratoru slučaj u kome razlaganje ima smisla. Zavisni računi ostaju, jer na njima se vidi cena cepanja konteksta. Svaki zadatak ima identifikator, tekst, očekivani rezultat, tip provere i listu potrebnih alata.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{@{}lrl@{}}
+    \toprule
+    Kategorija & Broj & Primer \\
+    \midrule
+    pronalaženje & 9 & iznos, godina, ime osnivača \\
+    višekoračno povezivanje & 5 & ustanova u jednom dokumentu, podatak u drugom \\
+    pronalaženje i računanje & 4 & zbir dva broja iz dokumenata \\
+    dva nezavisna podatka & 6 & dva broja ili imena koja ne zavise jedno od drugog \\
+    bez odgovora u korpusu & 4 & pitanje čijeg odgovora nema u snimku \\
+    \bottomrule
+  \end{tabular}
+  \caption{Struktura skupa zadataka nad javnim dokumentima. Izmišljena kompanija ima iste vrste, sa 10, 8, 8, 6 i 4 zadatka.}
+  \label{tab:zadaci}
+\end{table}
 
 \section{Provera odgovora}
 
-Pravila su ista kao u poglavlju~3 i posle ovog proširenja nisu menjana da bi se score podigao. Broj prolazi ako se, posle skidanja razmaka i tačke kao separatora hiljada, u odgovoru nađe očekivana vrednost. Ime prolazi ako se očekivani niz slova nađe u odgovoru, bez obzira na velika i mala slova. Uzdržavanje prolazi ako odgovor sadrži jednu od unapred zadatih fraza neznanja. Pitanje sa dva podatka prolazi samo ako su oba prisutna. Pravilo je zapisano pre pokretanja i nije dirano posle čitanja odgovora.
+Broj prolazi ako se, posle skidanja razmaka i tačke kao separatora hiljada, u odgovoru nađe očekivana vrednost. Zapis 300.000 odgovara broju 300000, dok decimalni zapis 1.5 ostaje 1,5. Ime prolazi ako se očekivani niz slova nađe u odgovoru, bez obzira na velika i mala slova. Uzdržavanje prolazi ako odgovor sadrži jednu od unapred zadatih fraza neznanja, na primer ``nema podataka'' ili ``nisu dostupne''. Pitanje sa dva podatka prolazi samo ako su oba prisutna. Pravila su zapisana pre pokretanja i nisu dirana posle čitanja odgovora. Numerička provera može da prihvati odgovor koji slučajno sadrži traženi broj među više navedenih. Provera neznanja oslanja se na listu fraza. Uzorak takvih odgovora pregledan je u poglavlju~\ref{ch:eksperimenti}.
 
 \section{Greška pretrage i greška agenta}
 
@@ -31,6 +53,12 @@ Oznaka je pravilo nad trajektorijom. Nije ručna ocena posle čitanja.
 
 \section{Ponavljanja}
 
-Svaka iteracija, od v1 do v4b, pokrenuta je pet puta na oba skupa. Model je \texttt{gpt-4o-mini}. Temperatura je $0$. Gornja granica je 1024 izlazna tokena po pozivu. Temperatura ostaje nula da bi nova pokretanja bila isti protokol kao raniji nacrt, a ne drugi eksperiment. Pet ponavljanja tada meri ono malo slučajnosti što u servisu ostane i kad je temperatura nula. Ne meri raznovrsnost uzorkovanja. Ako se uspešnost u svih pet pokretanja poklopi, to se kaže eksplicitno. Ta pokretanja se ne sabiraju u jedan uzorak od pet puta više zadataka, jer bi interval tada izgledao uži nego što podaci dozvoljavaju.
+Svaka iteracija, od v1 do v4b, pokrenuta je pet puta na oba skupa.
 
-Za svaku iteraciju izveštava se srednja uspešnost i raspon od minimuma do maksimuma kroz pet pokretanja. Wilsonov interval od 95\% računa se za jedno pokretanje, na 28 ili 36 zadataka, ne za zbir pet pokretanja. Raniji nacrt je isti interval računao na 22 zadatka. Ovde je skup veći i pored jedne tačke stoji raspon.
+Model je \texttt{gpt-4o-mini}. Temperatura je $0$. Gornja granica je 1024 izlazna tokena po pozivu.
+
+Temperatura je nula da bi ponavljanje merilo šum servisa. Ne meri raznovrsnost uzorkovanja. Ako se uspešnost u svih pet pokretanja poklopi, to se kaže eksplicitno.
+
+Ta pokretanja se ne sabiraju u jedan uzorak od pet puta više zadataka, jer bi interval tada izgledao uži nego što podaci dozvoljavaju.
+
+Za svaku iteraciju izveštava se srednja uspešnost i raspon od minimuma do maksimuma kroz pet pokretanja. Wilsonov interval od 95\% računa se za jedno pokretanje, na 28 ili 36 zadataka, ne za zbir pet pokretanja. Pored te tačke stoji raspon. Upareni znakovni test, nad srednjom uspešnošću zadatka iz pet pokretanja, računa se posebno i ne širi uzorak.

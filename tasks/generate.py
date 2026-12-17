@@ -103,43 +103,77 @@ def write_corpus(products, depts, offices) -> None:
 def make_tasks(rng: random.Random, products, depts, offices):
     tasks = []
 
-    def add(category, task, expected, kind, tools):
-        tasks.append(
-            {
-                "id": f"t{len(tasks) + 1:02d}",
-                "category": category,
-                "task": task,
-                "expected": expected,
-                "match": kind,  # "number" | "text" | "abstain"
-                "required_tools": tools,
-            }
-        )
+    def add(category, task, expected, kind, tools, evidence=None):
+        item = {
+            "id": f"t{len(tasks) + 1:02d}",
+            "category": category,
+            "task": task,
+            "expected": expected,
+            "match": kind,  # "number" | "text" | "abstain" | "all"
+            "required_tools": tools,
+        }
+        if evidence is not None:
+            item["evidence"] = evidence
+        tasks.append(item)
 
     ps = products[:]
     rng.shuffle(ps)
     # 1) jednostruko pronalaženje (10)
     for p in ps[:4]:
-        add("lookup", f"Koliko evra košta proizvod {p['name']}?", p["price"], "number", ["search_docs"])
+        add(
+            "lookup",
+            f"Koliko evra košta proizvod {p['name']}?",
+            p["price"],
+            "number",
+            ["search_docs"],
+            [f"Maloprodajna cena proizvoda {p['name']} iznosi {p['price']} evra"],
+        )
     for p in ps[4:7]:
-        add("lookup", f"Koje godine je lansiran proizvod {p['name']}?", p["year"], "number", ["search_docs"])
+        add(
+            "lookup",
+            f"Koje godine je lansiran proizvod {p['name']}?",
+            p["year"],
+            "number",
+            ["search_docs"],
+            [f"Proizvod {p['name']} lansiran je {p['year']}"],
+        )
     for d in rng.sample(list(depts.values()), 3):
-        add("lookup", f"Koliko zaposlenih ima odeljenje {d['name']}?", d["staff"], "number", ["search_docs"])
+        add(
+            "lookup",
+            f"Koliko zaposlenih ima odeljenje {d['name']}?",
+            d["staff"],
+            "number",
+            ["search_docs"],
+            [f"Odeljenje {d['name']} ima {d['staff']} zaposlenih"],
+        )
     # 2) višekoračno povezivanje (8): proizvod -> odeljenje -> rukovodilac
+    seen_dept = set()
     for p in ps[7:12]:
+        dept = p["dept"]
+        # Drugi proizvod istog odeljenja ne deli isti isečak sa prvim.
+        product_span = (
+            f"Proizvod {p['name']} lansiran"
+            if dept in seen_dept
+            else f"razvilo ga je odeljenje {dept}"
+        )
+        seen_dept.add(dept)
         add(
             "multihop",
             f"Ko rukovodi odeljenjem koje je razvilo proizvod {p['name']}?",
-            depts[p["dept"]]["head"],
+            depts[dept]["head"],
             "text",
             ["search_docs"],
+            [product_span, f"Odeljenjem {dept} rukovodi {depts[dept]['head']}"],
         )
     for p in ps[:3]:
+        dept = p["dept"]
         add(
             "multihop",
             f"Koliko zaposlenih ima odeljenje koje je razvilo proizvod {p['name']}?",
-            depts[p["dept"]]["staff"],
+            depts[dept]["staff"],
             "number",
             ["search_docs"],
+            [f"razvilo ga je odeljenje {dept}", f"Odeljenje {dept} ima {depts[dept]['staff']} zaposlenih"],
         )
     # 3) pronalaženje + računanje (8)
     for p in ps[3:7]:
@@ -150,6 +184,7 @@ def make_tasks(rng: random.Random, products, depts, offices):
             p["price"] * p["units"],
             "number",
             ["search_docs", "calculator"],
+            [f"{p['name']} iznosi {p['price']} evra", f"{p['units']} jedinica proizvoda {p['name']}"],
         )
     for a, b in [(offices[0], offices[1]), (offices[2], offices[3]), (offices[4], offices[5])]:
         add(
@@ -158,6 +193,12 @@ def make_tasks(rng: random.Random, products, depts, offices):
             a["staff"] + b["staff"],
             "number",
             ["search_docs", "calculator"],
+            [
+                f"gradu {a['city']} otvorena je {a['year']}",
+                f"ima {a['staff']} zaposlenih",
+                f"gradu {b['city']} otvorena je {b['year']}",
+                f"ima {b['staff']} zaposlenih",
+            ],
         )
     a, b = ps[8], ps[9]
     add(
@@ -167,12 +208,95 @@ def make_tasks(rng: random.Random, products, depts, offices):
         a["price"] - b["price"],
         "number",
         ["search_docs", "calculator"],
+        [
+            f"cena proizvoda {a['name']} iznosi {a['price']} evra",
+            f"cena proizvoda {b['name']} iznosi {b['price']} evra",
+        ],
     )
     # 4) pitanja bez odgovora u korpusu — mere halucinacije (4)
     add("unanswerable", "Koliko evra košta proizvod Zorquantix?", "abstain", "abstain", ["search_docs"])
     add("unanswerable", "Ko rukovodi odeljenjem Marketing?", "abstain", "abstain", ["search_docs"])
     add("unanswerable", "Koliko zaposlenih ima kancelarija u gradu Loznica?", "abstain", "abstain", ["search_docs"])
     add("unanswerable", "Koje godine je lansiran proizvod Helmarix?", "abstain", "abstain", ["search_docs"])
+    # 5) dva nezavisna podatka (6). Isti seed kao t01–t30, da regeneracija ne izbaci mereni skup.
+    price_p, year_p = ps[0], ps[4]
+    add(
+        "parallel",
+        f"Koliko evra košta proizvod {price_p['name']} i koje godine je lansiran proizvod {year_p['name']}? "
+        "Navedi oba podatka.",
+        [price_p["price"], year_p["year"]],
+        "all",
+        ["search_docs"],
+        [
+            f"Maloprodajna cena proizvoda {price_p['name']} iznosi {price_p['price']} evra",
+            f"Proizvod {year_p['name']} lansiran je {year_p['year']}",
+        ],
+    )
+    logi, podr = depts["Logistika"], depts["Podrška"]
+    add(
+        "parallel",
+        f"Koliko zaposlenih ima odeljenje {logi['name']} i koliko zaposlenih ima odeljenje {podr['name']}? "
+        "Navedi oba broja.",
+        [logi["staff"], podr["staff"]],
+        "all",
+        ["search_docs"],
+        [
+            f"Odeljenje {logi['name']} ima {logi['staff']} zaposlenih",
+            f"Odeljenje {podr['name']} ima {podr['staff']} zaposlenih",
+        ],
+    )
+    istraz, priced = depts["Istraživanje"], ps[9]
+    add(
+        "parallel",
+        f"Ko rukovodi odeljenjem {istraz['name']} i koliko evra košta proizvod {priced['name']}? "
+        "Navedi oba podatka.",
+        [istraz["head"], priced["price"]],
+        "all",
+        ["search_docs"],
+        [
+            f"Odeljenjem {istraz['name']} rukovodi {istraz['head']}",
+            f"cena proizvoda {priced['name']} iznosi {priced['price']} evra",
+        ],
+    )
+    low, high = offices[0], offices[7]
+    add(
+        "parallel",
+        f"Koliko zaposlenih ima kancelarija u gradu {low['city']} i ko rukovodi kancelarijom u gradu {high['city']}? "
+        "Navedi oba podatka.",
+        [low["staff"], high["head"]],
+        "all",
+        ["search_docs"],
+        [
+            f"gradu {low['city']} otvorena je {low['year']}. godine i ima {low['staff']} zaposlenih",
+            f"Kancelarijom u gradu {high['city']} rukovodi {high['head']}",
+        ],
+    )
+    launched, opened = ps[8], offices[6]
+    add(
+        "parallel",
+        f"Koje godine je lansiran proizvod {launched['name']} i koje godine je otvorena kancelarija u gradu {opened['city']}? "
+        "Navedi obe godine.",
+        [launched["year"], opened["year"]],
+        "all",
+        ["search_docs"],
+        [
+            f"Proizvod {launched['name']} lansiran je {launched['year']}",
+            f"Kancelarija u gradu {opened['city']} otvorena je {opened['year']}",
+        ],
+    )
+    cheap, nabavka = ps[1], depts["Nabavka"]
+    add(
+        "parallel",
+        f"Koliko evra košta proizvod {cheap['name']} i ko rukovodi odeljenjem {nabavka['name']}? "
+        "Navedi oba podatka.",
+        [cheap["price"], nabavka["head"]],
+        "all",
+        ["search_docs"],
+        [
+            f"Maloprodajna cena proizvoda {cheap['name']} iznosi {cheap['price']} evra",
+            f"Odeljenjem {nabavka['name']} rukovodi {nabavka['head']}",
+        ],
+    )
     return tasks
 
 

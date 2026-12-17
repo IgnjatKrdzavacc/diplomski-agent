@@ -113,18 +113,42 @@ Dva nezavisna podatka drugačije izgledaju na izmišljenoj kompaniji: v4 ih reš
   \label{tab:greske}
 \end{table}
 
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & v1 & v2 & v3 & v4 & v4b \\
+    \midrule
+    pretraga & 32,0 & 3,0 & 0,6 & 7,4 & 8,6 \\
+    odustajanje & 0 & 0 & 0 & 5,0 & 4,8 \\
+    računanje & 0 & 0 & 0 & 0 & 0 \\
+    rezonovanje & 0 & 0 & 0 & 0 & 0,2 \\
+    halucinacija & 1,2 & 0,6 & 0 & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Srednji broj promašaja po oznaci, izmišljena kompanija, 36 zadataka. Format se ni ovde nije javio.}
+  \label{tab:greske-kompanija}
+\end{table}
+
 Kod v1 oznaka pretrage znači da pasus nije viđen, jer v1 nema alat. To nije greška rangiranja. Kod v2 i v3 većina preostalih promašaja i dalje je pretraga: označeni isečak nije bio u opservaciji. Udeo zadataka kod kojih jeste, na javnom skupu, srednje je 0,800 za v2 i 0,817 za v3, a 0,642 za v4 i 0,625 za v4b. Orkestrator češće ostane bez pasusa. Kad pasus stigne, a odgovor ipak izostane, v4 i v4b češće kažu da podatka nema nego što navedu pogrešan račun. Zato oznaka računanja skoro ne raste ni kad sinteza sme da pozove kalkulator: redosled oznaka prvo vidi odustajanje.
 
+Većina promašaja pretrage kod v2 dolazi od oblika reči. Upit traži celu reč, pa ``studenti'' ne pogađa ``studenata''. Ako se sačuvani upiti v2 ponovo rangiraju tako da se poklapaju prvih pet slova, označeni pasus ulazi u prvih pet rezultata u 117 od 120 slučajeva na javnom skupu, naspram 96 pri sadašnjem poklapanju, i u 155 od 160 na izmišljenoj kompaniji, naspram 145. To je ponovno rangiranje sačuvanih upita, ne novo pokretanje agenta. Stemer nije ugrađen.
+
 \section{Zašto je tako ispalo}
+
+Na zadatku o prihodu proizvoda Pirtron, u prvom pokretanju v2 na izmišljenoj kompaniji, model prvo traži cenu i broj prodatih jedinica. Pasus vraća 585 evra i 19713 jedinica. Sledeći korak je kalkulator, izraz $585 \times 19713$, i odgovor 11532105. Tri koraka. v4b taj obrazac ne može da ponovi ako radnik vrati samo jedan od ta dva broja.
 
 Kalkulator na kraju ne popravlja zbir ako jedan od sabiraka nije stigao. v4b sme da sabere samo brojeve iz odgovora radnika. Ako radnik vrati samo broj fakulteta, broj instituta nije u tekstu koji sinteza vidi, pa ni kalkulator nema šta da sabere. Prompt joj tada kaže da podatak ne postoji. To je odustajanje posle ranijeg promašaja pretrage, ne nova aritmetika.
 
 Nezavisna pitanja na izmišljenoj kompaniji prolaze jer je svaki podatak u svom pasusu i v4 ih ne mora spajati u račun. Na javnom skupu ista zamisao pada češće, zajedno sa nižom stopom pogođenog pasusa. Razlaganje ovde nije samo raspodela posla. Ono ponovo pokreće pretragu u užem upitu, i taj upit ponekad ne vrati pasus koji jedan agent, sa celim pitanjem, ipak nađe.
 
-Cena prati taj raspored, ne hipotezu od $3{,}75$ puta. Na javnim dokumentima v4 troši srednje 52349 tokena, v2 51345, odnos $1{,}02$. v4b troši 59814, odnos $1{,}17$ prema v2, jer sinteza sada ima svoja do tri koraka. Prema osnovnoj liniji (6591 token) v2 je oko $7{,}8$ puta skuplji, v4 oko $7{,}9$ puta. Na izmišljenoj kompaniji odnosi v4/v2 i v4b/v2 jesu $1{,}13$ i $1{,}32$, a v2/v1 oko $6{,}8$. Ni jedan nije blizu $3{,}75$ prema refleksiji. v3 troši više od v2 (61665 prema 51345 na javnom skupu) jer drugi pokušaj postoji samo kad prvi padne.
+Cena prati taj raspored, ne hipotezu od $3{,}75$ puta. Na javnim dokumentima v4 troši srednje 52349 tokena, v2 51345, odnos $1{,}02$. v4b troši 59814, odnos $1{,}17$ prema v2, jer sinteza sada ima svoja do tri koraka. Prema osnovnoj liniji (6591 token) v2 je oko $7{,}8$ puta skuplji, v4 oko $7{,}9$ puta. Na izmišljenoj kompaniji odnosi v4/v2 i v4b/v2 jesu $1{,}13$ i $1{,}32$, a v2/v1 oko $6{,}8$. Ni jedan nije blizu $3{,}75$ prema v2. v3 troši više od v2 (61665 prema 51345 na javnom skupu) jer drugi pokušaj postoji samo kad prvi padne.
 
 \section{Da li se merenju može verovati}
 
 Pet pokretanja na temperaturi $0$ nisu ista, ali pomeraj je mali. Na javnom skupu v2 se kreće za oko dva zadatka (0,821 do 0,893). To ne menja poredak v2 iznad v4, niti dovodi v4b iznad v4. Wilsonov interval jednog pokretanja i dalje je širi od tog raspona i preklapa v2 sa v4, jer je skup mali. Oba iskaza stoje: u ovih pet pokretanja poredak je stabilan, a jedno pokretanje samo po sebi ne bi bilo dovoljno da se poredak proglasi pouzdanim.
 
-Ranija izmena provere, tačka u zapisu 300.000 i fraze uzdržavanja, rađena je na odgovorima pre ovih pokretanja i ovde nije ponovljena. Novo pravilo, da pitanje sa dva podatka prolazi samo ako su oba tu, zapisano je pre prvog od ovih pokretanja. Posle čitanja rezultata pravila nisu dirana. Ručni pregled iz ranijeg nacrta nije ponovljen na ovih pet puta po 28 i 36 odgovora.
+Znakovni test čita iste petorke drugačije. Za svaki zadatak uzme se srednja uspešnost kroz pet pokretanja, pa se dve iteracije upare. Nerešeni zadaci se izostave. Test je dvostran i ne sabira pet pokretanja u jedan veći uzorak. Na izmišljenoj kompaniji v2 je bolji od v4 na 11 zadataka prema 2 ($p=0{,}022$), a od v4b na 14 prema 1 ($p=0{,}001$). v3 je bolji od v2 na 6 prema 0 ($p=0{,}031$). Na javnom skupu v2 prema v4 jeste 8 prema 2 ($p=0{,}11$), što nije značajno na uobičajenom pragu, a v2 prema v4b jeste 8 prema 1 ($p=0{,}039$). v3 prema v2 jeste 3 prema 1 ($p=0{,}63$). Preklapanje Wilsonovih intervala jednog pokretanja zato krije razliku koja se na izmišljenoj kompaniji vidi kad se zadaci upare, a na javnom skupu tu razliku i dalje ne drži.
+
+Pravila provere, tačka u zapisu 300.000, fraze uzdržavanja i pravilo da pitanje sa dva podatka prolazi samo ako su oba tu, zapisana su pre ovih pokretanja. Posle čitanja rezultata nisu dirana. U prvom pokretanju v2 na izmišljenoj kompaniji pregledana su 24 prihvaćena odgovora čiji tekst nije sam očekivani broj. Dodatak je jedinica, druga tražena stavka ili fraza uzdržavanja. Nijedan od tih odgovora ne odgovara na drugo pitanje. Oznaka format je nula u svih 50 pokretanja, pa nijedan odgovor koji već sadrži očekivanu vrednost nije odbijen.
